@@ -1,0 +1,351 @@
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import FastAPI
+from pydantic import BaseModel, Field
+
+from jarvis.backend.orchestrator import JarvisRuntime, create_runtime
+
+
+class ChatRequest(BaseModel):
+    message: str
+
+
+class MemorySearchRequest(BaseModel):
+    query: str
+    limit: int = 5
+
+
+class MemoryEmbedRequest(BaseModel):
+    memory_id: int
+    text: str | None = None
+
+
+class VisionSmokeRequest(BaseModel):
+    image_path: str
+    prompt: str | None = None
+
+
+class FilePathRequest(BaseModel):
+    path: str
+    limit: int = 200
+
+
+class FileSearchRequest(BaseModel):
+    query: str
+    folder: str | None = None
+    limit: int = 50
+
+
+class CommandRequest(BaseModel):
+    message: str
+    simulate: bool = False
+
+
+class ConfirmRequest(BaseModel):
+    confirmation_kind: str | None = None
+
+
+class ModelRouteRequest(BaseModel):
+    task: str
+
+
+class ModelTestRequest(BaseModel):
+    role: str = "MAIN_CHAT"
+
+
+class AppConnectorRequest(BaseModel):
+    connector_id: str
+    extra_args: list[str] = Field(default_factory=list)
+
+
+class ConnectorBuilderCreateRequest(BaseModel):
+    name: str
+    executable: str = ""
+    process_name: str = ""
+    fallback_command: str = ""
+
+
+class ConnectorTeachRequest(BaseModel):
+    connector_id: str
+    phrase: str
+    expansion: str
+
+
+class ActionRequest(BaseModel):
+    args: dict[str, Any] = Field(default_factory=dict)
+    original_command: str = ""
+    confirmed: bool = False
+    confirmation_kind: str | None = None
+
+
+class ModeRequest(BaseModel):
+    mode: str
+
+
+_runtime: JarvisRuntime | None = None
+
+
+def get_runtime() -> JarvisRuntime:
+    global _runtime
+    if _runtime is None:
+        _runtime = create_runtime()
+    return _runtime
+
+
+app = FastAPI(title="Jarvis Core Layer", version="0.4.0")
+
+
+@app.get("/")
+def root() -> dict[str, str]:
+    return {"name": "Jarvis Core Layer for Windows", "phase": "4"}
+
+
+@app.get("/health")
+def health() -> dict[str, Any]:
+    return get_runtime().health_monitor.run_checks().to_dict()
+
+
+@app.get("/tools")
+def tools() -> list[dict[str, Any]]:
+    return get_runtime().tools.to_dict()
+
+
+@app.get("/ai/models")
+def ai_models() -> dict[str, Any]:
+    runtime = get_runtime()
+    status = runtime.model_registry.get_status()
+    status.update(runtime.ai_workflow_status())
+    return status
+
+
+@app.get("/ai/workflows")
+def ai_workflows() -> dict[str, Any]:
+    return get_runtime().ai_workflow_status()
+
+
+@app.post("/ai/chat")
+def ai_chat(request: ChatRequest) -> dict[str, Any]:
+    return get_runtime().ai_chat(request.message)
+
+
+@app.post("/ai/classify")
+def ai_classify(request: ChatRequest) -> dict[str, Any]:
+    return get_runtime().classify_fast_command(request.message)
+
+
+@app.post("/ai/memory/search")
+def ai_memory_search(request: MemorySearchRequest) -> dict[str, Any]:
+    return get_runtime().search_memory_embeddings(request.query, limit=request.limit)
+
+
+@app.post("/ai/memory/embed")
+def ai_memory_embed(request: MemoryEmbedRequest) -> dict[str, Any]:
+    return get_runtime().store_memory_embedding(request.memory_id, text=request.text)
+
+
+@app.post("/ai/vision/smoke")
+def ai_vision_smoke(request: VisionSmokeRequest) -> dict[str, Any]:
+    return get_runtime().vision_smoke_image(request.image_path, prompt=request.prompt)
+
+
+@app.get("/files/allowed")
+def files_allowed() -> dict[str, Any]:
+    return get_runtime().broker.execute("files.allowed_folders", original_command="api files allowed").to_dict()
+
+
+@app.post("/files/list")
+def files_list(request: FilePathRequest) -> dict[str, Any]:
+    return get_runtime().broker.execute(
+        "files.list_folder",
+        args={"path": request.path, "limit": request.limit},
+        original_command="api files list",
+    ).to_dict()
+
+
+@app.post("/files/search")
+def files_search(request: FileSearchRequest) -> dict[str, Any]:
+    return get_runtime().broker.execute(
+        "files.search",
+        args={"query": request.query, "folder": request.folder, "limit": request.limit},
+        original_command="api files search",
+    ).to_dict()
+
+
+@app.post("/files/info")
+def files_info(request: FilePathRequest) -> dict[str, Any]:
+    return get_runtime().broker.execute(
+        "files.info",
+        args={"path": request.path},
+        original_command="api files info",
+    ).to_dict()
+
+
+@app.post("/ai/models/route")
+def ai_model_route(request: ModelRouteRequest) -> dict[str, Any]:
+    return get_runtime().model_router.route(request.task).to_dict()
+
+
+@app.post("/ai/models/test")
+def ai_model_test(request: ModelTestRequest) -> dict[str, Any]:
+    return get_runtime().model_registry.test_role(request.role)
+
+
+@app.get("/connectors")
+def connectors() -> list[dict[str, Any]]:
+    return get_runtime().connectors.to_dict()
+
+
+@app.post("/chat")
+def chat(request: ChatRequest) -> dict[str, Any]:
+    return get_runtime().handle_chat(request.message)
+
+
+@app.post("/ncu")
+def parse_command(request: ChatRequest) -> dict[str, Any]:
+    return get_runtime().parse_command(request.message)
+
+
+@app.post("/commands")
+def run_command(request: CommandRequest) -> dict[str, Any]:
+    return get_runtime().handle_natural_command(request.message, simulate=request.simulate)
+
+
+@app.post("/commands/preview")
+def preview_command(request: ChatRequest) -> dict[str, Any]:
+    return get_runtime().preview_natural_command(request.message)
+
+
+@app.post("/commands/confirm")
+def confirm_command(request: ConfirmRequest) -> dict[str, Any]:
+    return get_runtime().confirm_pending_action(confirmation_kind=request.confirmation_kind)
+
+
+@app.post("/commands/context-choice/{choice_id}")
+def choose_context(choice_id: str) -> dict[str, Any]:
+    return get_runtime().choose_context_candidate(choice_id)
+
+
+@app.post("/undo")
+def undo_last() -> dict[str, Any]:
+    return get_runtime().undo_last()
+
+
+@app.get("/context")
+def context() -> dict[str, Any]:
+    return get_runtime().context_stack.snapshot()
+
+
+@app.get("/queue")
+def queue() -> list[dict[str, Any]]:
+    return [item.to_dict() for item in get_runtime().action_queue.recent()]
+
+
+@app.get("/aliases")
+def aliases() -> list[dict[str, Any]]:
+    return get_runtime().aliases.to_dict()
+
+
+@app.get("/macros")
+def macros() -> list[dict[str, Any]]:
+    return get_runtime().macros.to_dict()
+
+
+@app.get("/android/status")
+def android_status() -> dict[str, Any]:
+    return get_runtime().android_status()
+
+
+@app.post("/android/send-text")
+def android_send_text(request: ChatRequest) -> dict[str, Any]:
+    return get_runtime().broker.execute(
+        "android.send_text",
+        args={"title": "Jarvis", "message": request.message},
+        original_command="api android send text",
+    ).to_dict()
+
+
+@app.post("/android/launch-scrcpy")
+def android_launch_scrcpy(request: ConfirmRequest) -> dict[str, Any]:
+    return get_runtime().broker.execute(
+        "android.scrcpy_launch",
+        args={},
+        original_command="api launch scrcpy",
+        confirmed=True,
+        confirmation_kind=request.confirmation_kind,
+    ).to_dict()
+
+
+@app.get("/app-connectors")
+def app_connectors() -> dict[str, Any]:
+    return get_runtime().app_connector_status()
+
+
+@app.post("/app-connectors/launch")
+def app_connector_launch(request: AppConnectorRequest) -> dict[str, Any]:
+    return get_runtime().broker.execute(
+        "app_connector.launch",
+        args={"connector_id": request.connector_id, "extra_args": request.extra_args},
+        original_command="api app connector launch",
+    ).to_dict()
+
+
+@app.get("/connector-builder")
+def connector_builder_list() -> dict[str, Any]:
+    return get_runtime().broker.execute("connector_builder.list").to_dict()
+
+
+@app.post("/connector-builder/create")
+def connector_builder_create(request: ConnectorBuilderCreateRequest) -> dict[str, Any]:
+    return get_runtime().broker.execute(
+        "connector_builder.create",
+        args={
+            "name": request.name,
+            "executable": request.executable,
+            "process_name": request.process_name,
+            "fallback_command": request.fallback_command,
+        },
+        original_command="api connector builder create",
+    ).to_dict()
+
+
+@app.post("/connector-builder/teach-macro")
+def connector_builder_teach_macro(request: ConnectorTeachRequest) -> dict[str, Any]:
+    return get_runtime().broker.execute(
+        "connector_builder.teach_macro",
+        args={
+            "connector_id": request.connector_id,
+            "phrase": request.phrase,
+            "expansion": request.expansion,
+        },
+        original_command="api connector builder teach macro",
+    ).to_dict()
+
+
+@app.post("/mode")
+def set_mode(request: ModeRequest) -> dict[str, Any]:
+    return get_runtime().set_mode(request.mode)
+
+
+@app.post("/actions/{tool_name}")
+def run_action(tool_name: str, request: ActionRequest) -> dict[str, Any]:
+    return get_runtime().broker.execute(
+        tool_name=tool_name,
+        args=request.args,
+        original_command=request.original_command,
+        confirmed=request.confirmed,
+        confirmation_kind=request.confirmation_kind,
+    ).to_dict()
+
+
+@app.post("/emergency-stop")
+def emergency_stop() -> dict[str, Any]:
+    return get_runtime().broker.trigger_emergency_stop(source="api").to_dict()
+
+
+@app.post("/emergency-stop/clear")
+def clear_emergency_stop() -> dict[str, Any]:
+    runtime = get_runtime()
+    runtime.broker.clear_emergency_stop()
+    return {"emergency_stop_active": runtime.broker.state.emergency_stop_active}

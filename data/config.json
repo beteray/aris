@@ -1,0 +1,74 @@
+{
+  "default_mode": "SAFE",
+  "ollama": {
+    "base_url": "http://localhost:11434",
+    "model": "llama3.1",
+    "timeout_seconds": 30
+  },
+  "android": {
+    "ntfy": {
+      "server": "https://ntfy.sh",
+      "topic": ""
+    },
+    "localsend": {
+      "app_path": "",
+      "cli_path": ""
+    },
+    "syncthing": {
+      "shared_folder": ""
+    },
+    "kde_connect": {
+      "cli_path": "",
+      "device_id": ""
+    },
+    "adb": {
+      "adb_path": "",
+      "device_id": ""
+    },
+    "scrcpy": {
+      "scrcpy_path": ""
+    }
+  },
+  "web_search": {
+    "searxng_url": ""
+  },
+  "apps": {
+    "aliases": {
+      "notepad": "notepad.exe",
+      "calculator": "calc.exe",
+      "paint": "mspaint.exe"
+    }
+  },
+  "application_connectors": {
+    "spotify": {
+      "executable": "",
+      "process_names": ["Spotify.exe"],
+      "fallback_commands": ["spotify"]
+    },
+    "discord": {
+      "executable": "",
+      "process_names": ["Discord.exe"],
+      "fallback_commands": ["discord"]
+    },
+    "obs": {
+      "executable": "",
+      "process_names": ["obs64.exe", "obs32.exe"],
+      "fallback_commands": ["obs64", "obs"]
+    },
+    "vscode": {
+      "executable": "",
+      "process_names": ["Code.exe"],
+      "fallback_commands": ["code"]
+    },
+    "game_launcher": {
+      "executable": "",
+      "process_names": [],
+      "fallback_commands": []
+    }
+  },
+  "allowed_folders": [
+    "%USERPROFILE%\\Desktop",
+    "%USERPROFILE%\\Downloads",
+    "%USERPROFILE%\\Documents"
+  ]
+}

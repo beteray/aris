@@ -1,0 +1,15 @@
+{
+  "name": "notes_plugin",
+  "version": "0.1.0",
+  "description": "Create and list local SQLite notes.",
+  "enabled": true,
+  "tools": ["notes.create", "notes.list"],
+  "risk_levels": {
+    "notes.create": "LOW_RISK",
+    "notes.list": "READ_ONLY"
+  },
+  "permissions": {
+    "notes.create": "ASSIST",
+    "notes.list": "SAFE"
+  }
+}

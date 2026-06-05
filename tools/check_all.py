@@ -1,0 +1,44 @@
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+
+def run(label: str, command: list[str], cwd: Path) -> int:
+    print(f"\n== {label} ==")
+    completed = subprocess.run(command, cwd=cwd)
+    print(f"{label}: exit {completed.returncode}")
+    return completed.returncode
+
+
+def main() -> int:
+    root = Path(__file__).resolve().parents[1]
+    python = root / ".venv" / "Scripts" / "python.exe"
+    if not python.exists():
+        print(f"Missing virtualenv Python: {python}")
+        return 1
+    checks = [
+        ("Python", [str(python), "--version"]),
+        ("check_phase1", [str(python), "tools/check_phase1.py", "--skip-live-ai", "--skip-gui"]),
+        ("check_phase2", [str(python), "tools/check_phase2.py"]),
+        ("pip check", [str(python), "-m", "pip", "check"]),
+        ("pytest", [str(python), "-m", "pytest"]),
+        ("compileall", [str(python), "-m", "compileall", "jarvis", "tests", "tools"]),
+        ("check_ollama", [str(python), "tools/check_ollama.py"]),
+        ("check_model_roles", [str(python), "tools/check_model_roles.py"]),
+        ("check_vision_model", [str(python), "tools/check_vision_model.py"]),
+        ("update_checklist_status", [str(python), "tools/update_checklist_status.py"]),
+    ]
+    failures = [label for label, command in checks if run(label, command, root) != 0]
+    if failures:
+        print("\nFailed checks:")
+        for label in failures:
+            print(f"- {label}")
+        return 1
+    print("\nAll checks passed.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,13 @@
+{
+  "name": "undo_plugin",
+  "version": "0.2.0",
+  "description": "Phase 2 undo for reversible local actions.",
+  "enabled": true,
+  "tools": ["undo.last"],
+  "risk_levels": {
+    "undo.last": "LOW_RISK"
+  },
+  "permissions": {
+    "undo.last": "ASSIST"
+  }
+}

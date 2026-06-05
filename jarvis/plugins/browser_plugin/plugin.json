@@ -1,0 +1,13 @@
+{
+  "name": "browser_plugin",
+  "version": "0.1.0",
+  "description": "Open safe URLs in the default browser.",
+  "enabled": true,
+  "tools": ["browser.open_url"],
+  "risk_levels": {
+    "browser.open_url": "LOW_RISK"
+  },
+  "permissions": {
+    "browser.open_url": "ASSIST"
+  }
+}

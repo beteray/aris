@@ -1,0 +1,13 @@
+{
+  "name": "android_bridge_plugin",
+  "version": "0.1.0",
+  "description": "Send Android notifications through configured ntfy.",
+  "enabled": true,
+  "tools": ["android.ntfy_send"],
+  "risk_levels": {
+    "android.ntfy_send": "LOW_RISK"
+  },
+  "permissions": {
+    "android.ntfy_send": "ASSIST"
+  }
+}

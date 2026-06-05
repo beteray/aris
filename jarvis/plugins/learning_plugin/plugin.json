@@ -1,0 +1,19 @@
+{
+  "name": "learning_plugin",
+  "version": "0.2.0",
+  "description": "Phase 2 local aliases and macros.",
+  "enabled": true,
+  "tools": ["aliases.set", "aliases.list", "macros.set", "macros.list"],
+  "risk_levels": {
+    "aliases.set": "LOW_RISK",
+    "aliases.list": "READ_ONLY",
+    "macros.set": "LOW_RISK",
+    "macros.list": "READ_ONLY"
+  },
+  "permissions": {
+    "aliases.set": "ASSIST",
+    "aliases.list": "SAFE",
+    "macros.set": "ASSIST",
+    "macros.list": "SAFE"
+  }
+}

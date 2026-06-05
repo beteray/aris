@@ -1,0 +1,32 @@
+from __future__ import annotations
+
+import webbrowser
+from urllib.parse import urlparse
+
+from jarvis.backend.status import FeatureStatus, HealthCheck
+from jarvis.connectors.base_connector import BaseConnector
+
+
+class BrowserConnector(BaseConnector):
+    connector_id = "browser"
+    display_name = "Browser Basic"
+
+    def health_check(self) -> HealthCheck:
+        return HealthCheck(
+            name=self.connector_id,
+            status=FeatureStatus.WORKING,
+            message="Browser connector can request URL opens through the system default browser.",
+        )
+
+    def open_url(self, url: str) -> dict[str, object]:
+        parsed = urlparse(url.strip())
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise ValueError("Only full http/https URLs are allowed in Phase 1.")
+        opened = webbrowser.open(url, new=2)
+        if not opened:
+            raise RuntimeError("The default browser rejected the open request.")
+        return {
+            "url": url,
+            "verified": True,
+            "verification_note": "The system default browser accepted the URL open request.",
+        }

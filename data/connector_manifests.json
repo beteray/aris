@@ -1,0 +1,80 @@
+[
+  {
+    "id": "windows",
+    "name": "Windows Basic",
+    "status": "WORKING",
+    "phase": 1
+  },
+  {
+    "id": "browser",
+    "name": "Browser Basic",
+    "status": "WORKING",
+    "phase": 1
+  },
+  {
+    "id": "spotify",
+    "name": "Spotify",
+    "status": "NOT_CONFIGURED",
+    "phase": 4
+  },
+  {
+    "id": "discord",
+    "name": "Discord",
+    "status": "NOT_CONFIGURED",
+    "phase": 4
+  },
+  {
+    "id": "obs",
+    "name": "OBS Studio",
+    "status": "NOT_CONFIGURED",
+    "phase": 4
+  },
+  {
+    "id": "vscode",
+    "name": "Visual Studio Code",
+    "status": "NOT_CONFIGURED",
+    "phase": 4
+  },
+  {
+    "id": "game_launcher",
+    "name": "Game Launcher",
+    "status": "NOT_CONFIGURED",
+    "phase": 4
+  },
+  {
+    "id": "android_ntfy",
+    "name": "Android ntfy",
+    "status": "NOT_CONFIGURED",
+    "phase": 1
+  },
+  {
+    "id": "android_localsend",
+    "name": "Android LocalSend",
+    "status": "NOT_CONFIGURED",
+    "phase": 3
+  },
+  {
+    "id": "android_syncthing",
+    "name": "Android Syncthing",
+    "status": "NOT_CONFIGURED",
+    "phase": 3
+  },
+  {
+    "id": "android_kde_connect",
+    "name": "Android KDE Connect",
+    "status": "NOT_CONFIGURED",
+    "phase": 3
+  },
+  {
+    "id": "android_adb",
+    "name": "Android ADB",
+    "status": "NOT_CONFIGURED",
+    "phase": 3
+  },
+  {
+    "id": "android_scrcpy",
+    "name": "Android scrcpy",
+    "status": "NOT_CONFIGURED",
+    "phase": 3
+  }
+]

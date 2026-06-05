@@ -1,0 +1,36 @@
+{
+  "name": "app_connectors_phase4_plugin",
+  "version": "0.4.0",
+  "description": "Phase 4 application connectors and custom connector builder.",
+  "enabled": true,
+  "tools": [
+    "app_connector.list",
+    "app_connector.status",
+    "app_connector.launch",
+    "vscode.open_path",
+    "connector_builder.create",
+    "connector_builder.list",
+    "connector_builder.inspect_process",
+    "connector_builder.teach_macro"
+  ],
+  "risk_levels": {
+    "app_connector.list": "READ_ONLY",
+    "app_connector.status": "READ_ONLY",
+    "app_connector.launch": "LOW_RISK",
+    "vscode.open_path": "LOW_RISK",
+    "connector_builder.create": "LOW_RISK",
+    "connector_builder.list": "READ_ONLY",
+    "connector_builder.inspect_process": "READ_ONLY",
+    "connector_builder.teach_macro": "LOW_RISK"
+  },
+  "permissions": {
+    "app_connector.list": "SAFE",
+    "app_connector.status": "SAFE",
+    "app_connector.launch": "ASSIST",
+    "vscode.open_path": "ASSIST",
+    "connector_builder.create": "ASSIST",
+    "connector_builder.list": "SAFE",
+    "connector_builder.inspect_process": "SAFE",
+    "connector_builder.teach_macro": "ASSIST"
+  }
+}

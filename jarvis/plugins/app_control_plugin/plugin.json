@@ -1,0 +1,13 @@
+{
+  "name": "app_control_plugin",
+  "version": "0.1.0",
+  "description": "Launch configured applications through the Windows connector.",
+  "enabled": true,
+  "tools": ["app.launch"],
+  "risk_levels": {
+    "app.launch": "LOW_RISK"
+  },
+  "permissions": {
+    "app.launch": "ASSIST"
+  }
+}

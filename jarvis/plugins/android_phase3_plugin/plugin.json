@@ -1,0 +1,39 @@
+{
+  "name": "android_phase3_plugin",
+  "version": "0.3.0",
+  "description": "Phase 3 Android bridge tools for status, Syncthing, KDE Connect, ADB, scrcpy, and LocalSend launch.",
+  "enabled": true,
+  "tools": [
+    "android.status",
+    "android.send_text",
+    "android.syncthing_send_text",
+    "android.send_file",
+    "android.adb_status",
+    "android.kdeconnect_ping",
+    "android.kdeconnect_share",
+    "android.scrcpy_launch",
+    "android.localsend_launch"
+  ],
+  "risk_levels": {
+    "android.status": "READ_ONLY",
+    "android.send_text": "LOW_RISK",
+    "android.syncthing_send_text": "LOW_RISK",
+    "android.send_file": "MEDIUM_RISK",
+    "android.adb_status": "READ_ONLY",
+    "android.kdeconnect_ping": "LOW_RISK",
+    "android.kdeconnect_share": "MEDIUM_RISK",
+    "android.scrcpy_launch": "MEDIUM_RISK",
+    "android.localsend_launch": "LOW_RISK"
+  },
+  "permissions": {
+    "android.status": "SAFE",
+    "android.send_text": "ASSIST",
+    "android.syncthing_send_text": "ASSIST",
+    "android.send_file": "CONTROL",
+    "android.adb_status": "SAFE",
+    "android.kdeconnect_ping": "ASSIST",
+    "android.kdeconnect_share": "CONTROL",
+    "android.scrcpy_launch": "CONTROL",
+    "android.localsend_launch": "ASSIST"
+  }
+}

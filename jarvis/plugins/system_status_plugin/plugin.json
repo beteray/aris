@@ -1,0 +1,13 @@
+{
+  "name": "system_status_plugin",
+  "version": "0.1.0",
+  "description": "Read-only local system status.",
+  "enabled": true,
+  "tools": ["system.status"],
+  "risk_levels": {
+    "system.status": "READ_ONLY"
+  },
+  "permissions": {
+    "system.status": "SAFE"
+  }
+}
