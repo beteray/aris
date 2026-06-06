@@ -10,6 +10,7 @@ from jarvis.backend.aliases import AliasStore
 from jarvis.backend.context_stack import ContextStack
 from jarvis.backend.macros import MacroStore
 from jarvis.backend.permissions import RiskLevel, confirmation_for_risk
+from jarvis.smart_home.smart_home_intents import SmartHomeIntentResolver
 
 
 def _clean(value: str) -> str:
@@ -115,10 +116,17 @@ class ParsedCommand:
 
 
 class NaturalCommandUnderstanding:
-    def __init__(self, aliases: AliasStore, macros: MacroStore, context: ContextStack) -> None:
+    def __init__(
+        self,
+        aliases: AliasStore,
+        macros: MacroStore,
+        context: ContextStack,
+        smart_home_intents: SmartHomeIntentResolver | None = None,
+    ) -> None:
         self.aliases = aliases
         self.macros = macros
         self.context = context
+        self.smart_home_intents = smart_home_intents
 
     def parse(self, text: str, _macro_depth: int = 0) -> ParsedCommand:
         original = text.strip()
@@ -345,6 +353,41 @@ class NaturalCommandUnderstanding:
             return None
         normalized = _normalize(segment)
 
+        if self.smart_home_intents is not None:
+            smart_home = self.smart_home_intents.parse(segment)
+            if smart_home is not None:
+                risk = RiskLevel.READ_ONLY
+                if smart_home.tool_name in {
+                    "smart_home.turn_on_light",
+                    "smart_home.turn_off_light",
+                    "smart_home.toggle_light",
+                    "smart_home.set_brightness",
+                    "smart_home.set_color",
+                    "smart_home.set_color_temperature",
+                    "smart_home.activate_scene",
+                }:
+                    risk = RiskLevel.LOW_RISK
+                elif smart_home.tool_name in {
+                    "smart_home.turn_on_switch",
+                    "smart_home.turn_off_switch",
+                    "smart_home.toggle_switch",
+                    "smart_home.set_temperature",
+                    "smart_home.set_hvac_mode",
+                    "smart_home.open_cover",
+                    "smart_home.close_cover",
+                    "smart_home.stop_cover",
+                }:
+                    risk = RiskLevel.MEDIUM_RISK
+                elif smart_home.tool_name in {"smart_home.unlock_lock", "smart_home.disarm_alarm"}:
+                    risk = RiskLevel.HIGH_RISK
+                return self._action(
+                    "smart_home",
+                    str(smart_home.args.get("target") or smart_home.args.get("scene") or "smart_home"),
+                    risk,
+                    smart_home.tool_name,
+                    smart_home.args,
+                )
+
         if normalized in {"cofnij", "undo", "jarvis cofnij", "jarvis undo"}:
             return self._action("undo_last", None, RiskLevel.LOW_RISK, "undo.last", {})
 
@@ -356,6 +399,52 @@ class NaturalCommandUnderstanding:
                 None,
                 {},
                 implemented=False,
+            )
+
+        if normalized in {"napraw siebie", "self repair", "napraw jarvisa"}:
+            return self._action(
+                "self_repair_plan",
+                "Jarvis setup",
+                RiskLevel.READ_ONLY,
+                "self_repair.plan",
+                {},
+            )
+
+        setup_categories = {
+            "skonfiguruj glos": "voice",
+            "configure voice": "voice",
+            "ogarnij modele": "models",
+            "setup models": "models",
+            "ogarnij telefon": "android",
+            "setup phone": "android",
+            "skonfiguruj wyszukiwanie": "search",
+            "setup search": "search",
+        }
+        if normalized in setup_categories:
+            return self._action(
+                "setup_plan",
+                setup_categories[normalized],
+                RiskLevel.READ_ONLY,
+                "setup.plan",
+                {"category": setup_categories[normalized]},
+            )
+
+        if normalized in {"sprawdz czego brakuje", "check missing setup", "setup status"}:
+            return self._action(
+                "setup_status",
+                "Jarvis setup",
+                RiskLevel.READ_ONLY,
+                "setup.status",
+                {},
+            )
+
+        if normalized in {"brain dashboard", "panel mozgu", "status mozgu"}:
+            return self._action(
+                "brain_dashboard",
+                "Jarvis brain",
+                RiskLevel.READ_ONLY,
+                "brain.dashboard",
+                {},
             )
 
         if normalized in {"zrob to samo co przed chwila", "to samo co przed chwila", "repeat last"}:
@@ -383,12 +472,38 @@ class NaturalCommandUnderstanding:
 
         if normalized in {"tryb grania", "gaming mode", "tryb gaming"}:
             return self._action(
-                "start_gaming_mode",
+                "gaming_mode_plan",
                 "gaming",
-                RiskLevel.LOW_RISK,
-                None,
+                RiskLevel.READ_ONLY,
+                "mode.gaming.plan",
                 {},
-                implemented=False,
+            )
+
+        if normalized in {"tryb streamingu", "streaming mode", "tryb streaming"}:
+            return self._action(
+                "streaming_mode_plan",
+                "streaming",
+                RiskLevel.READ_ONLY,
+                "mode.streaming.plan",
+                {},
+            )
+
+        if normalized in {"tryb skupienia", "focus mode", "tryb focus"}:
+            return self._action(
+                "focus_mode_plan",
+                "focus",
+                RiskLevel.READ_ONLY,
+                "mode.focus.plan",
+                {},
+            )
+
+        if normalized in {"tryb szkoly", "tryb szkola", "school mode"}:
+            return self._action(
+                "school_mode_plan",
+                "school",
+                RiskLevel.READ_ONLY,
+                "mode.school.plan",
+                {},
             )
 
         if normalized.startswith("ogarnij pobrane") or normalized.startswith("organize downloads"):
@@ -409,6 +524,43 @@ class NaturalCommandUnderstanding:
                 RiskLevel.READ_ONLY,
                 "files.search",
                 {"query": file_search},
+            )
+
+        browser_search = self._extract_browser_search(segment, normalized)
+        if browser_search is not None:
+            return self._action(
+                "browser_search",
+                browser_search,
+                RiskLevel.READ_ONLY,
+                "browser.search",
+                {"query": browser_search},
+            )
+
+        if normalized in {"co jest na ekranie", "wyjasnij widoczny blad", "explain visible error"}:
+            return self._action(
+                "explain_visible_error",
+                "screen",
+                RiskLevel.READ_ONLY,
+                "screen.explain_visible_error",
+                {},
+            )
+
+        if normalized in {"aktywne okno", "active window", "jakie okno jest aktywne"}:
+            return self._action(
+                "active_window",
+                "screen",
+                RiskLevel.READ_ONLY,
+                "screen.active_window",
+                {},
+            )
+
+        if normalized in {"status projektu", "project info", "info projektu jarvisa"}:
+            return self._action(
+                "project_info",
+                "Jarvis project",
+                RiskLevel.READ_ONLY,
+                "coding.project_info",
+                {},
             )
 
         if "duze pliki" in normalized or "duzych plikow" in normalized or "large files" in normalized:
@@ -523,6 +675,17 @@ class NaturalCommandUnderstanding:
                 {"title": "Jarvis", "message": message},
             )
 
+        connector_search = self._extract_connector_search(segment, normalized)
+        if connector_search is not None:
+            connector_id, query = connector_search
+            return self._action(
+                "app_connector_search",
+                query,
+                RiskLevel.LOW_RISK,
+                "app_connector.search",
+                {"connector_id": connector_id, "query": query},
+            )
+
         close_target = self._extract_close_app(segment)
         if close_target is not None:
             target = self.aliases.resolve(_strip_polish_case_suffix(close_target))
@@ -602,6 +765,19 @@ class NaturalCommandUnderstanding:
             return _clean(segment.split(" ", 2)[2])
         return None
 
+    def _extract_browser_search(self, segment: str, normalized: str) -> str | None:
+        patterns = [
+            r"^(?:wyszukaj|search)\s+(?:w\s+sieci|web|internet)\s+(?P<query>.+)$",
+            r"^(?:szukaj|search)\s+(?P<query>.+?)\s+(?:w\s+sieci|w\s+internecie|on\s+web)$",
+        ]
+        for pattern in patterns:
+            match = re.match(pattern, segment, flags=re.IGNORECASE)
+            if match:
+                return _clean(match.group("query"))
+        if normalized.startswith("web search "):
+            return _clean(segment.split(" ", 2)[2])
+        return None
+
     def _extract_note(self, segment: str, normalized: str) -> str | None:
         if normalized in {
             "zapisz to",
@@ -659,6 +835,32 @@ class NaturalCommandUnderstanding:
             return content if self._looks_like_reference(content) else content
         return None
 
+    def _extract_connector_search(self, segment: str, normalized: str) -> tuple[str, str] | None:
+        connector_labels = r"spotify|spotek|music|muzyka|media"
+        explicit_patterns = [
+            rf"^(?:szukaj|search)\s+(?P<query>.+?)\s+(?:na|in)\s+(?P<connector>{connector_labels})$",
+            rf"^(?:wlacz|w\u0142\u0105cz|play|pusc|pu\u015b\u0107)\s+(?P<query>.+?)\s+(?:na|in)\s+(?P<connector>{connector_labels})$",
+        ]
+        for pattern in explicit_patterns:
+            match = re.match(pattern, segment, flags=re.IGNORECASE)
+            if not match:
+                continue
+            connector_id = self._connector_for_target(match.group("connector")) or "media"
+            return connector_id, _clean(match.group("query"))
+
+        if re.match(r"^(?:wlacz|w\u0142\u0105cz|play|pusc|pu\u015b\u0107)\s+(?:cos|co\u015b|something)\s+z\s+.+$", segment, flags=re.IGNORECASE):
+            query = re.sub(
+                r"^(?:wlacz|w\u0142\u0105cz|play|pusc|pu\u015b\u0107)\s+(?:cos|co\u015b|something)\s+z\s+",
+                "",
+                segment,
+                flags=re.IGNORECASE,
+            )
+            return "spotify", _clean(query)
+
+        if normalized.startswith("spotify search "):
+            return "spotify", _clean(segment.split(" ", 2)[2])
+        return None
+
     def _extract_url(self, segment: str) -> str | None:
         match = re.search(r"https?://[^\s]+", segment, flags=re.IGNORECASE)
         if match:
@@ -684,6 +886,9 @@ class NaturalCommandUnderstanding:
             "spotify": "spotify",
             "spotek": "spotify",
             "spotka": "spotify",
+            "music": "media",
+            "muzyka": "media",
+            "media": "media",
             "discord": "discord",
             "dc": "discord",
             "obs": "obs",
@@ -884,6 +1089,11 @@ class NaturalCommandUnderstanding:
             "ostatnia odpowiedz",
             "schowek",
             "aktualny link",
+            "ten link",
+            "link",
+            "zrodla",
+            "źródła",
+            "sources",
             "ten drugi",
             "ten drugi wynik",
             "drugi wynik",

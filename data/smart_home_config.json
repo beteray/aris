@@ -1,0 +1,14 @@
+{
+  "enabled": false,
+  "provider": "home_assistant",
+  "home_assistant_url": "",
+  "token_storage": "vault",
+  "default_room": "",
+  "allow_autopilot_for_low_risk": true,
+  "require_confirmation_for_medium_risk": true,
+  "require_confirmation_for_high_risk": true,
+  "camera_access_enabled": false,
+  "lock_control_enabled": false,
+  "alarm_control_enabled": false,
+  "high_power_plug_control_enabled": false
+}

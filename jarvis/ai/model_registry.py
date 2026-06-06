@@ -9,6 +9,9 @@ from jarvis.backend.status import FeatureStatus, HealthCheck
 
 
 RECOMMENDED_MODELS = [
+    "llama3.1:8b",
+    "qwen2.5-coder:7b",
+    "mistral:7b",
     "qwen3-vl:8b-instruct",
     "gemma3:4b",
     "qwen3-embedding:0.6b",
@@ -59,7 +62,7 @@ class ModelRegistry:
             installed_configured = configured_model in installed
             installed_fallback = bool(fallback and fallback in installed)
             if not running:
-                status = FeatureStatus.ERROR
+                status = FeatureStatus.NOT_CONFIGURED
                 selected = None
                 message = OLLAMA_OFFLINE_MESSAGE
             elif installed_configured:
@@ -73,7 +76,7 @@ class ModelRegistry:
             else:
                 status = FeatureStatus.NOT_CONFIGURED
                 selected = None
-                message = "Configured model is not installed and no installed fallback is available."
+                message = f"MISSING_MODEL: {configured_model}; no installed fallback is available."
             statuses.append(
                 ModelRoleStatus(
                     role=role,
@@ -99,6 +102,9 @@ class ModelRegistry:
             "installed_model_count": len(installed),
             "installed_models": installed,
             "configured_main_model": self.config.ollama_model,
+            "configured_chat_model": self.config.ai_model_roles.get("MAIN_CHAT", ""),
+            "configured_coding_model": self.config.ai_model_roles.get("CODING", ""),
+            "configured_fallback_model": self.config.ai_model_fallbacks.get("MAIN_CHAT", ""),
             "main_model_installed": self.config.ollama_model in installed_set,
             "main_model_test_status": self.last_test_result,
             "configured_roles": dict(sorted(self.config.ai_model_roles.items())),

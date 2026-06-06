@@ -12,6 +12,7 @@ class FeatureStatus(str, Enum):
     COMING_SOON = "COMING_SOON"
     DISABLED = "DISABLED"
     ERROR = "ERROR"
+    UNSUPPORTED = "UNSUPPORTED"
 
 
 @dataclass(frozen=True)

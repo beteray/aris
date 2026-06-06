@@ -8,10 +8,20 @@ from jarvis.connectors.app_connector_base import AppConnectorDefinition, Applica
 
 class VsCodeConnector(ApplicationConnector):
     def __init__(self, config: JarvisConfig) -> None:
+        defaults = {
+            "aliases": ["vscode", "vs code", "visual studio code", "code"],
+            "category": "coding",
+            "capabilities": ["status", "launch", "open_path"],
+            "risk_levels": {"status": "READ_ONLY", "launch": "LOW_RISK", "open_path": "LOW_RISK"},
+            "verification": {"launch": "process_running_if_possible", "open_path": "existing_path_checked"},
+            "fallbacks": ["configured executable", "PATH command"],
+            "limitations": ["Editor automation beyond opening paths is not claimed."],
+        }
+        defaults.update(config.app_connector_config("vscode"))
         definition = AppConnectorDefinition.from_config(
             connector_id="vscode",
             display_name="Visual Studio Code",
-            data=config.app_connector_config("vscode"),
+            data=defaults,
         )
         super().__init__(definition, config)
 

@@ -1,8 +1,26 @@
 {
   "default_mode": "SAFE",
+  "ai": {
+    "provider": "ollama",
+    "ollama_base_url": "http://127.0.0.1:11434",
+    "timeout_seconds": 30,
+    "roles": {
+      "MAIN_CHAT": "llama3.1:8b",
+      "FAST_COMMAND": "gemma3:4b",
+      "MEMORY_EMBEDDING": "qwen3-embedding:0.6b",
+      "VISION_SCREEN": "qwen3-vl:8b-instruct",
+      "CODING": "qwen2.5-coder:7b"
+    },
+    "fallbacks": {
+      "MAIN_CHAT": "mistral:7b",
+      "FAST_COMMAND": "qwen3:8b",
+      "CODING": "mistral:7b"
+    },
+    "show_model_thinking": false
+  },
   "ollama": {
-    "base_url": "http://localhost:11434",
-    "model": "llama3.1",
+    "base_url": "http://127.0.0.1:11434",
+    "model": "llama3.1:8b",
     "timeout_seconds": 30
   },
   "android": {

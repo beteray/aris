@@ -16,11 +16,30 @@ class ToolContext:
     logger: JsonlLogger
     connectors: Any
     memory: MemoryStore
+    tool_registry: Any | None = None
     aliases: Any | None = None
     macros: Any | None = None
     undo_manager: Any | None = None
     connector_builder: Any | None = None
     file_manager: Any | None = None
+    android_bridge: Any | None = None
+    mode_planner: Any | None = None
+    routines: Any | None = None
+    today_center: Any | None = None
+    plugin_manager: Any | None = None
+    voice_input: Any | None = None
+    voice_output: Any | None = None
+    trust_rules: Any | None = None
+    action_firewall: Any | None = None
+    autopilot: Any | None = None
+    goals: Any | None = None
+    task_planner: Any | None = None
+    quality_critic: Any | None = None
+    next_best_step: Any | None = None
+    setup_assistant: Any | None = None
+    smart_home: Any | None = None
+    broker: Any | None = None
+    health_monitor: Any | None = None
 
 
 ToolHandler = Callable[[dict[str, Any], ToolContext], ToolExecution]

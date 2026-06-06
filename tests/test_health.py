@@ -24,7 +24,7 @@ def test_health_report_marks_unconfigured_features_honestly(tmp_path: Path) -> N
 
 
 def test_feature_status_serialization_uses_shared_values() -> None:
-    expected = {"WORKING", "PARTIAL", "NOT_CONFIGURED", "COMING_SOON", "DISABLED", "ERROR"}
+    expected = {"WORKING", "PARTIAL", "NOT_CONFIGURED", "COMING_SOON", "DISABLED", "ERROR", "UNSUPPORTED"}
     assert {status.value for status in FeatureStatus} == expected
     check = HealthCheck(name="x", status=FeatureStatus.PARTIAL, message="partial", details={"a": 1})
     assert check.to_dict() == {"name": "x", "status": "PARTIAL", "message": "partial", "details": {"a": 1}}

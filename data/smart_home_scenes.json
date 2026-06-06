@@ -1,0 +1,123 @@
+{
+  "gaming": {
+    "aliases": [
+      "gaming",
+      "tryb gaming",
+      "tryb grania"
+    ],
+    "steps": [
+      {
+        "tool_name": "smart_home.activate_scene",
+        "args": {
+          "scene": "gaming"
+        },
+        "optional": true
+      },
+      {
+        "tool_name": "app_connector.launch",
+        "args": {
+          "connector_id": "discord"
+        },
+        "optional": true
+      },
+      {
+        "tool_name": "app_connector.launch",
+        "args": {
+          "connector_id": "spotify"
+        },
+        "optional": true
+      },
+      {
+        "tool_name": "system.status",
+        "args": {},
+        "optional": false
+      }
+    ]
+  },
+  "focus": {
+    "aliases": [
+      "focus",
+      "tryb focus",
+      "tryb skupienia"
+    ],
+    "steps": [
+      {
+        "tool_name": "smart_home.activate_scene",
+        "args": {
+          "scene": "focus"
+        },
+        "optional": true
+      },
+      {
+        "tool_name": "today.next_step",
+        "args": {},
+        "optional": false
+      }
+    ]
+  },
+  "night": {
+    "aliases": [
+      "night",
+      "noc",
+      "tryb noc"
+    ],
+    "steps": [
+      {
+        "tool_name": "smart_home.activate_scene",
+        "args": {
+          "scene": "night"
+        },
+        "optional": true
+      },
+      {
+        "tool_name": "today.snapshot",
+        "args": {},
+        "optional": false
+      }
+    ]
+  },
+  "streaming": {
+    "aliases": [
+      "streaming",
+      "stream",
+      "tryb stream"
+    ],
+    "steps": [
+      {
+        "tool_name": "smart_home.activate_scene",
+        "args": {
+          "scene": "streaming"
+        },
+        "optional": true
+      },
+      {
+        "tool_name": "mode.streaming.plan",
+        "args": {},
+        "optional": false
+      }
+    ]
+  },
+  "movie": {
+    "aliases": [
+      "movie",
+      "film",
+      "tryb film"
+    ],
+    "steps": [
+      {
+        "tool_name": "smart_home.activate_scene",
+        "args": {
+          "scene": "movie"
+        },
+        "optional": true
+      },
+      {
+        "tool_name": "app_connector.launch",
+        "args": {
+          "connector_id": "media"
+        },
+        "optional": true
+      }
+    ]
+  }
+}

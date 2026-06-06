@@ -10,12 +10,20 @@ from jarvis.connectors.base_connector import BaseConnector
 class BrowserConnector(BaseConnector):
     connector_id = "browser"
     display_name = "Browser Basic"
+    aliases = ["browser", "web", "przegladarka"]
+    category = "browser"
+    capabilities = ["status", "open_url"]
+    risk_levels = {"status": "READ_ONLY", "open_url": "LOW_RISK"}
+    verification = {"status": "local_runtime", "open_url": "default_browser_accepts_request"}
+    fallbacks = ["system default browser"]
+    limitations = ["Browser automation and page reading are not implemented in this connector."]
 
     def health_check(self) -> HealthCheck:
         return HealthCheck(
             name=self.connector_id,
             status=FeatureStatus.WORKING,
             message="Browser connector can request URL opens through the system default browser.",
+            details={"metadata": self.metadata()},
         )
 
     def open_url(self, url: str) -> dict[str, object]:

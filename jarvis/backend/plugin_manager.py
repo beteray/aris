@@ -44,19 +44,36 @@ class PluginManifest:
 
 
 class PluginManager:
-    def __init__(self, plugins_dir: Path, logger: Any | None = None) -> None:
+    def __init__(self, plugins_dir: Path, state_path: Path | None = None, logger: Any | None = None) -> None:
         self.plugins_dir = plugins_dir
+        self.state_path = state_path
         self.logger = logger
         self._plugins: dict[str, PluginManifest] = {}
+        if self.state_path is not None:
+            self.state_path.parent.mkdir(parents=True, exist_ok=True)
+            if not self.state_path.exists():
+                self.state_path.write_text("{}", encoding="utf-8")
 
     def load(self) -> list[PluginManifest]:
         self._plugins.clear()
+        state = self._load_state()
         if not self.plugins_dir.exists():
             return []
         for path in sorted(self.plugins_dir.glob("*/plugin.json")):
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
                 manifest = PluginManifest.from_dict(data)
+                override = state.get(manifest.name, {})
+                if isinstance(override, dict) and "enabled" in override:
+                    manifest = PluginManifest(
+                        name=manifest.name,
+                        version=manifest.version,
+                        description=manifest.description,
+                        enabled=bool(override["enabled"]),
+                        tools=manifest.tools,
+                        risk_levels=manifest.risk_levels,
+                        permissions=manifest.permissions,
+                    )
                 self._plugins[manifest.name] = manifest
             except Exception as exc:
                 if self.logger is not None:
@@ -65,6 +82,30 @@ class PluginManager:
 
     def list_plugins(self) -> list[PluginManifest]:
         return sorted(self._plugins.values(), key=lambda item: item.name)
+
+    def set_enabled(self, name: str, enabled: bool) -> PluginManifest:
+        clean = name.strip()
+        if not clean:
+            raise ValueError("Plugin name cannot be empty.")
+        if clean not in self._plugins:
+            raise ValueError(f"Plugin is not loaded: {clean}")
+        current = self._plugins[clean]
+        updated = PluginManifest(
+            name=current.name,
+            version=current.version,
+            description=current.description,
+            enabled=enabled,
+            tools=current.tools,
+            risk_levels=current.risk_levels,
+            permissions=current.permissions,
+        )
+        self._plugins[clean] = updated
+        state = self._load_state()
+        state[clean] = {"enabled": enabled}
+        self._save_state(state)
+        if self.logger is not None:
+            self.logger.memory({"event": "plugin_enabled_set", "name": clean, "enabled": enabled})
+        return updated
 
     def health_checks(self, registry: ToolRegistry) -> list[HealthCheck]:
         checks: list[HealthCheck] = []
@@ -76,6 +117,7 @@ class PluginManager:
                         name=f"plugin:{plugin.name}",
                         status=FeatureStatus.DISABLED,
                         message="Plugin is disabled.",
+                        details={"tools": plugin.tools},
                     )
                 )
                 continue
@@ -95,7 +137,21 @@ class PluginManager:
                     name=f"plugin:{plugin.name}",
                     status=FeatureStatus.WORKING,
                     message="Plugin manifest loaded and declared tools are registered.",
-                    details={"tools": plugin.tools},
+                    details={"tools": plugin.tools, "code_loaded": False},
                 )
             )
         return checks
+
+    def _load_state(self) -> dict[str, Any]:
+        if self.state_path is None or not self.state_path.exists():
+            return {}
+        try:
+            data = json.loads(self.state_path.read_text(encoding="utf-8") or "{}")
+        except json.JSONDecodeError:
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def _save_state(self, state: dict[str, Any]) -> None:
+        if self.state_path is None:
+            return
+        self.state_path.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")

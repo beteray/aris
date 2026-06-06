@@ -1,10 +1,30 @@
 # Jarvis Core Layer for Windows
 
-Jarvis Core Layer is a Windows-first, local-first assistant core. The current build includes the Phase 1.9 model workflow pass plus earlier backend, GUI, command parsing, queue, simulation, undo, aliases, macros, Android bridge status, and application connector foundations.
+Jarvis Core Layer is a Windows-first, local-first assistant core. The current build includes verified Phase 1-7 foundations, a brokered Improvement Pack, and an optional Home Assistant-based Smart Home connector.
 
 This is not a full Jarvis system yet. Later features are shown as `NOT_CONFIGURED` or `COMING_SOON` instead of being exposed as working.
 
 Current overall status after the latest audit: `PARTIAL / NOT READY`.
+
+## Real World Activation Status
+
+This Windows PC currently has a reachable Ollama server at `http://127.0.0.1:11434`.
+
+- Default chat model: `llama3.1:8b` - installed and detected.
+- Fast command model: `gemma3:4b` - installed and detected.
+- Embedding model: `qwen3-embedding:0.6b` - installed and detected.
+- Vision model: `qwen3-vl:8b-instruct` - installed and detected.
+- Coding model: `qwen2.5-coder:7b` - `MISSING_MODEL`.
+- Main fallback model: `mistral:7b` - `MISSING_MODEL`.
+
+Jarvis does not download missing models automatically. To complete the recommended model setup:
+
+```bat
+ollama pull qwen2.5-coder:7b
+ollama pull mistral:7b
+```
+
+Local fast-path commands `witam`, `siema`, `status`, `stop`, `anuluj`, and `dzięki` bypass the heavy LLM and log their measured latency.
 
 ## What Is Local
 
@@ -21,6 +41,7 @@ Current overall status after the latest audit: `PARTIAL / NOT READY`.
 - KDE Connect, ADB, scrcpy, and LocalSend use local executables when configured or available on PATH.
 - Application connectors launch local executables or detect running processes. App-specific APIs such as Spotify playback control or OBS scene control are not claimed as working unless configured in a later phase.
 - Web search is present as a configurable interface, but it stays `NOT_CONFIGURED` unless a SearXNG endpoint is configured.
+- Smart Home uses the configured Home Assistant REST API only. It is disabled by default and never stores its token in plaintext JSON.
 
 ## Install
 
@@ -82,6 +103,8 @@ Useful endpoints:
 - `GET /android/status`
 - `POST /android/send-text`
 - `POST /android/launch-scrcpy`
+- `GET /smart-home/status`
+- `POST /smart-home/discover`
 - `GET /app-connectors`
 - `POST /app-connectors/launch`
 - `GET /connector-builder`
@@ -118,6 +141,94 @@ Phase 2 acceptance check:
 
 Phase 2 validates NCU, multi-action parsing, context, action queue, confirmations, simulation, undo, aliases, macros, corrections, and Phase 1 regression. It does not require live Ollama, GUI construction, Android setup, app launching, Spotify, Discord, OBS, VS Code, gaming/streaming modes, wake word, or advanced app control.
 
+Phase 3 Android bridge acceptance check:
+
+```bat
+.venv\Scripts\python.exe tools\check_phase3.py
+```
+
+Phase 3 validates Android bridge registration, honest provider statuses, local outbox queueing, Syncthing handoff, retry behavior, sensitive-send confirmation, and NCU routing for phone commands. It does not require a real phone or external service to pass.
+
+Phase 4 connector acceptance check:
+
+```bat
+.venv\Scripts\python.exe tools\check_phase4.py
+```
+
+Phase 4 validates universal connector metadata, connector list/status/capabilities tools, broker-gated launches, honest `NOT_CONFIGURED`/`PARTIAL` states, Spotify/media search fallbacks without claimed playback, and NCU routing for app launch/search commands.
+
+Phase 5 workspace acceptance check:
+
+```bat
+.venv\Scripts\python.exe tools\check_phase5.py
+```
+
+Phase 5 validates screen status/active-window tools, screenshot confirmation gating, SearXNG-only browser search, explicit page reads/link extraction, fixed local coding commands, safe file manager continuity, and confirmation-gated backup create/restore.
+
+Phase 6 modes/routines/Today Center acceptance check:
+
+```bat
+.venv\Scripts\python.exe tools\check_phase6.py
+```
+
+Phase 6 validates visible plan-only gaming/streaming/focus/school modes, persistent routine enablement in `data/routines.json`, routine previews that do not execute, Today Center snapshots from real local data, and NCU mode routing.
+
+Phase 7 voice/plugin/future-mode acceptance check:
+
+```bat
+.venv\Scripts\python.exe tools\check_phase7.py
+```
+
+Phase 7 validates detailed voice status, manifest-only plugin enable/disable state in `data/plugins.json`, plugin health without executable code loading, disabled cloud boost, disabled experimental shell mode, and wake word remaining `NOT_CONFIGURED` unless real dependencies/config exist.
+
+Advanced Improvement Pack, Setup Assistant, and project audit:
+
+```bat
+.venv\Scripts\python.exe tools\check_setup.py
+.venv\Scripts\python.exe tools\check_advanced_pack.py
+.venv\Scripts\python.exe tools\audit_project.py
+.venv\Scripts\python.exe tools\check_runtime_smoke.py
+```
+
+Smart Home offline acceptance check:
+
+```bat
+.venv\Scripts\python.exe tools\check_smart_home.py
+```
+
+Use `--live-smart-home` only when you explicitly want to contact the configured Home Assistant server.
+
+The Improvement Pack is deliberately brokered:
+
+- Autopilot is implemented but disabled by default.
+- Autopilot uses Action Firewall and Action Broker; it does not call tool handlers directly.
+- `READ_ONLY` and `LOW_RISK` actions can run automatically after Autopilot is explicitly enabled and the current permission mode allows them.
+- `MEDIUM_RISK` actions require an explicit `always_allow` Trust Rule and still respect broker mode/confirmation.
+- `HIGH_RISK`, `CRITICAL_RISK`, sensitive sends, Privacy Mode screenshots, hidden persistence, credential theft, and security disabling are never silently automated.
+- Trust Rules are stored visibly in `data/trust_rules.json`.
+- Goals are stored locally in `data/goals.json`.
+- Setup/Self-Repair only detect and prepare commands/instructions. They never run `winget`, `pip`, model downloads, or installers silently.
+
+Natural setup commands include:
+
+- `Jarvis, napraw siebie`
+- `Jarvis, skonfiguruj glos`
+- `Jarvis, ogarnij modele`
+- `Jarvis, ogarnij telefon`
+- `Jarvis, sprawdz czego brakuje`
+
+## Smart Home
+
+The optional Smart Home module uses Home Assistant as its central bridge. It supports brokered entity discovery, aliases, rooms, sensor reads, verified light control, confirmation-gated switches/climate/covers, blocked-by-default locks and alarms, and visible cross-device Smart Scene plans.
+
+Run the interactive setup helper:
+
+```bat
+.venv\Scripts\python.exe tools\setup_smart_home.py
+```
+
+The Home Assistant token is read from `JARVIS_HOME_ASSISTANT_TOKEN` or stored with Windows DPAPI in `data/vault/home_assistant_token.dpapi`. It is never written to `data/smart_home_config.json`. Full setup and safety rules are documented in `docs/SMART_HOME_SETUP.md`.
+
 ## Ollama Setup
 
 Install Ollama, pull the current role models, then start Ollama:
@@ -145,18 +256,57 @@ Smoke checks:
 .venv\Scripts\python.exe tools\check_model_roles.py
 .venv\Scripts\python.exe tools\check_vision_model.py
 .venv\Scripts\python.exe tools\update_checklist_status.py
-.venv\Scripts\python.exe tools\check_phase1.py
+.venv\Scripts\python.exe tools\check_phase1.py --skip-live-ai --skip-gui
 .venv\Scripts\python.exe tools\check_phase2.py
+.venv\Scripts\python.exe tools\check_phase3.py
+.venv\Scripts\python.exe tools\check_phase4.py
+.venv\Scripts\python.exe tools\check_phase5.py
+.venv\Scripts\python.exe tools\check_phase6.py
+.venv\Scripts\python.exe tools\check_phase7.py
+.venv\Scripts\python.exe tools\check_setup.py
+.venv\Scripts\python.exe tools\check_advanced_pack.py
+.venv\Scripts\python.exe tools\check_smart_home.py
+.venv\Scripts\python.exe tools\audit_project.py
 .venv\Scripts\python.exe tools\check_all.py
+```
+
+## Setup Assistant
+
+Run setup detection:
+
+```bat
+.venv\Scripts\python.exe tools\check_setup.py
+```
+
+From the backend/API or generic action endpoint, use:
+
+- `setup.status`
+- `setup.plan` with category `all`, `voice`, `models`, `android`, or `search`
+- `self_repair.plan`
+
+These actions only diagnose and prepare visible steps. They do not install or configure anything silently.
+
+Setup status now reports the Ollama server, installed models, chat/coding/fallback roles, voice components, audio endpoint detection, web search, Android providers, app connectors, and Smart Home. It also returns a prioritized `next_step`.
+
+Run the safe real-runtime smoke test:
+
+```bat
+.venv\Scripts\python.exe tools\check_runtime_smoke.py
+```
+
+Test the fast path from Python:
+
+```bat
+.venv\Scripts\python.exe -c "from jarvis.backend.orchestrator import create_runtime; r=create_runtime(); print(r.handle_chat('witam')); print(r.handle_chat('status'))"
 ```
 
 Current model roles:
 
-- `MAIN_CHAT`: `qwen3:8b`, fallback `qwen2.5:7b`
+- `MAIN_CHAT`: `llama3.1:8b`, fallback `mistral:7b`
 - `FAST_COMMAND`: `gemma3:4b`, fallback `qwen3:8b`
 - `MEMORY_EMBEDDING`: `qwen3-embedding:0.6b`
 - `VISION_SCREEN`: `qwen3-vl:8b-instruct`
-- `CODING`: `qwen3:8b`, fallback `qwen2.5:7b`
+- `CODING`: `qwen2.5-coder:7b`, fallback `mistral:7b`
 
 ## Android ntfy Setup
 
@@ -179,17 +329,25 @@ Phase 4 app connector settings live in `data/config.json` under `application_con
 
 Built-in connector ids:
 
+- `windows`
+- `browser`
+- `android`
+- `file_explorer`
+- `media`
 - `spotify`
 - `discord`
 - `obs`
 - `vscode`
 - `game_launcher`
+- `windows_settings`
 
-Each supports:
+Launchable app connectors support:
 
 - `executable`: exact executable path or command.
 - `process_names`: process names used for status detection.
 - `fallback_commands`: commands checked on PATH when `executable` is empty.
+
+All connectors expose metadata: aliases, category, capabilities, auth requirement, risk levels, confirmation policy, verification notes, fallbacks, and limitations. Spotify/media search tools only prepare search/open fallbacks and never claim that playback started.
 
 Custom experimental connectors live in `data/custom_connectors.json` and can be created in the Apps tab or through `connector_builder.create`.
 
@@ -301,6 +459,8 @@ Commands that map to configured tools run through the Action Broker. Recognized 
 - Screen reader.
 - Full RAG over memory.
 - Gaming, streaming, focus, school, and routine engines.
+- Smart Home camera streams and hidden/proactive home automation.
+- Smart Home advanced GUI alias/room/scene editors.
 
 ## More Setup Docs
 
@@ -309,6 +469,7 @@ Commands that map to configured tools run through the Action Broker. Recognized 
 - `docs/FILE_MANAGER.md`
 - `docs/SAFETY_MODEL.md`
 - `docs/FEATURE_STATUS.md`
+- `docs/SMART_HOME_SETUP.md`
 
 ## Safety Notes
 

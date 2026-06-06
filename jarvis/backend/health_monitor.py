@@ -57,6 +57,19 @@ class HealthMonitor:
         macros: MacroStore,
         connector_builder: AppConnectorBuilder,
         file_manager: Any,
+        android_bridge: Any,
+        mode_planner: Any,
+        routines: Any,
+        today_center: Any,
+        trust_rules: Any,
+        action_firewall: Any,
+        autopilot: Any,
+        goals: Any,
+        task_planner: Any,
+        quality_critic: Any,
+        next_best_step: Any,
+        setup_assistant: Any,
+        smart_home: Any,
         context_stack: ContextStack,
         action_queue: ActionQueue,
         simulation_engine: SimulationEngine,
@@ -78,6 +91,19 @@ class HealthMonitor:
         self.macros = macros
         self.connector_builder = connector_builder
         self.file_manager = file_manager
+        self.android_bridge = android_bridge
+        self.mode_planner = mode_planner
+        self.routines = routines
+        self.today_center = today_center
+        self.trust_rules = trust_rules
+        self.action_firewall = action_firewall
+        self.autopilot = autopilot
+        self.goals = goals
+        self.task_planner = task_planner
+        self.quality_critic = quality_critic
+        self.next_best_step = next_best_step
+        self.setup_assistant = setup_assistant
+        self.smart_home = smart_home
         self.context_stack = context_stack
         self.action_queue = action_queue
         self.simulation_engine = simulation_engine
@@ -136,6 +162,26 @@ class HealthMonitor:
         checks.append(self.connector_builder.health_check())
         if self.file_manager is not None:
             checks.append(self.file_manager.health_check())
+        if self.android_bridge is not None:
+            checks.append(self.android_bridge.health_check(self.connector_registry))
+        if self.mode_planner is not None:
+            checks.append(self.mode_planner.health_check())
+        if self.routines is not None:
+            checks.append(self.routines.health_check())
+        if self.today_center is not None:
+            checks.append(self.today_center.health_check())
+        for service in [
+            self.trust_rules,
+            self.action_firewall,
+            self.autopilot,
+            self.goals,
+            self.task_planner,
+            self.quality_critic,
+            self.next_best_step,
+            self.setup_assistant,
+        ]:
+            if service is not None:
+                checks.append(service.health_check())
         checks.append(self.context_stack.health_check())
         checks.append(self.action_queue.health_check())
         checks.append(self.simulation_engine.health_check())
@@ -162,8 +208,8 @@ class HealthMonitor:
                 ),
                 HealthCheck(
                     name="screen_reader",
-                    status=FeatureStatus.COMING_SOON,
-                    message="Screen reader starts in Phase 5 and will require explicit permission.",
+                    status=FeatureStatus.PARTIAL,
+                    message="Screen status and active-window inspection are available; screenshots and OCR/vision remain confirmation-gated and not configured.",
                 ),
             ]
         )

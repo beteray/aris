@@ -14,6 +14,13 @@ from jarvis.connectors.base_connector import BaseConnector
 class WindowsConnector(BaseConnector):
     connector_id = "windows"
     display_name = "Windows Basic"
+    aliases = ["windows", "pc", "komputer"]
+    category = "system"
+    capabilities = ["status", "launch_app"]
+    risk_levels = {"status": "READ_ONLY", "launch_app": "LOW_RISK"}
+    verification = {"status": "local_runtime", "launch_app": "windows_launch_request"}
+    fallbacks = ["configured apps.aliases command"]
+    limitations = ["Advanced app UI control is not implemented."]
 
     def __init__(self, config: JarvisConfig) -> None:
         self.config = config
@@ -23,7 +30,7 @@ class WindowsConnector(BaseConnector):
             name=self.connector_id,
             status=FeatureStatus.WORKING,
             message="Windows basic connector is available.",
-            details={"configured_aliases": sorted(self.config.app_aliases)},
+            details={"configured_aliases": sorted(self.config.app_aliases), "metadata": self.metadata()},
         )
 
     def launch_app(self, app_name: str) -> dict[str, Any]:

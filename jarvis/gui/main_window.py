@@ -28,6 +28,7 @@ from jarvis.backend.orchestrator import JarvisRuntime
 from jarvis.gui.action_confirmation import request_action_confirmation
 from jarvis.gui.command_palette import CommandPalette
 from jarvis.gui.health_screen import HealthScreen
+from jarvis.gui.smart_home_screen import SmartHomeScreen
 
 
 class MainWindow(QMainWindow):
@@ -55,6 +56,7 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self._build_tools_tab(), "Tools")
         self.tabs.addTab(self._build_apps_tab(), "Apps")
         self.tabs.addTab(self._build_android_tab(), "Android")
+        self.tabs.addTab(SmartHomeScreen(self.runtime), "Smart Home")
         self.tabs.addTab(self._build_ai_models_tab(), "AI Models")
         self.tabs.addTab(self._build_connectors_tab(), "Connectors")
         self.tabs.addTab(self._build_files_tab(), "Files")

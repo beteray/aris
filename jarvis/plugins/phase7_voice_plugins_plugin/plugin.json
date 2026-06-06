@@ -1,0 +1,27 @@
+{
+  "name": "phase7_voice_plugins_plugin",
+  "version": "0.7.0",
+  "description": "Phase 7 voice status, plugin state, and future mode statuses.",
+  "enabled": true,
+  "tools": [
+    "voice.status",
+    "plugins.list",
+    "plugins.set_enabled",
+    "plugins.health",
+    "future_modes.status"
+  ],
+  "risk_levels": {
+    "voice.status": "READ_ONLY",
+    "plugins.list": "READ_ONLY",
+    "plugins.set_enabled": "LOW_RISK",
+    "plugins.health": "READ_ONLY",
+    "future_modes.status": "READ_ONLY"
+  },
+  "permissions": {
+    "voice.status": "SAFE",
+    "plugins.list": "SAFE",
+    "plugins.set_enabled": "ASSIST",
+    "plugins.health": "SAFE",
+    "future_modes.status": "SAFE"
+  }
+}

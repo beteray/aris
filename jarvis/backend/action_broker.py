@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from jarvis.backend.action_feedback import with_action_feedback
+from jarvis.backend.action_firewall import ActionFirewall
 from jarvis.backend.action_types import ActionResult, ActionStatus
 from jarvis.backend.logger import JsonlLogger
 from jarvis.backend.permissions import (
@@ -30,12 +31,14 @@ class ActionBroker:
         logger: JsonlLogger,
         default_mode: PermissionMode = PermissionMode.SAFE,
         undo_manager: Any | None = None,
+        action_firewall: ActionFirewall | None = None,
     ) -> None:
         self.registry = registry
         self.context = context
         self.logger = logger
         self.state = BrokerState(mode=default_mode)
         self.undo_manager = undo_manager
+        self.action_firewall = action_firewall
 
     def set_mode(self, mode: PermissionMode | str) -> None:
         self.state.mode = PermissionMode.from_value(mode)
@@ -150,6 +153,45 @@ class ActionBroker:
                 confirmation_kind=confirmation_kind,
             )
             return result
+
+        if self.action_firewall is not None:
+            firewall_decision = self.action_firewall.evaluate(
+                tool_name,
+                tool.risk,
+                clean_args,
+                confirmed=confirmed,
+                confirmation_kind=confirmation_kind,
+            )
+            if not firewall_decision.allowed:
+                status = (
+                    ActionStatus.NEEDS_CONFIRMATION
+                    if firewall_decision.requires_confirmation
+                    else ActionStatus.BLOCKED
+                )
+                result = ActionResult(
+                    action_id=action_id,
+                    tool_name=tool_name,
+                    status=status,
+                    message=firewall_decision.reason,
+                    data={
+                        "firewall": firewall_decision.to_dict(),
+                        "mode": self.state.mode.value,
+                        **firewall_decision.details,
+                    },
+                    requires_confirmation=firewall_decision.requires_confirmation,
+                    required_confirmation=firewall_decision.required_confirmation,
+                )
+                result = with_action_feedback(result)
+                self._log_result(
+                    result,
+                    clean_args,
+                    original_command,
+                    tool_risk=tool.risk,
+                    tool_required_mode=tool.required_mode,
+                    confirmed=confirmed,
+                    confirmation_kind=confirmation_kind,
+                )
+                return result
 
         try:
             handler_args = {

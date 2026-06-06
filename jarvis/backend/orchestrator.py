@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+import time
 import unicodedata
 
 from jarvis.ai.command_classifier import CommandClassifier
@@ -14,6 +15,7 @@ from jarvis.ai.ollama_client import OllamaClient
 from jarvis.ai.vision_smoke import VisionSmokeClient
 from jarvis.ai.workflow_status import AIWorkflowStatus
 from jarvis.android.adb_bridge import AdbBridge
+from jarvis.android.android_bridge import AndroidBridge
 from jarvis.android.android_status import ANDROID_CONNECTOR_IDS, AndroidStatusReport
 from jarvis.android.kde_connect_bridge import KdeConnectBridge
 from jarvis.android.localsend_client import LocalSendClient
@@ -21,23 +23,33 @@ from jarvis.android.ntfy_client import NtfyClient
 from jarvis.android.scrcpy_launcher import ScrcpyLauncher
 from jarvis.android.syncthing_bridge import SyncthingBridge
 from jarvis.backend.action_broker import ActionBroker
+from jarvis.backend.action_firewall import ActionFirewall
 from jarvis.backend.action_queue import ActionQueue
 from jarvis.backend.aliases import AliasStore
 from jarvis.backend.app_connector_builder import AppConnectorBuilder
+from jarvis.backend.autopilot import AutopilotService
 from jarvis.backend.config import JarvisConfig, load_config
 from jarvis.backend.connector_registry import ConnectorRegistry
 from jarvis.backend.context_stack import ContextStack
 from jarvis.backend.file_manager import SafeFileManager
+from jarvis.backend.goals import GoalStore
 from jarvis.backend.health_monitor import HealthMonitor
+from jarvis.backend.intelligence import NextBestStepEngine, QualityCritic, TaskPlanner
 from jarvis.backend.logger import JsonlLogger
 from jarvis.backend.macros import MacroStore
 from jarvis.backend.memory import MemoryStore
+from jarvis.backend.mode_planner import ModePlanner
 from jarvis.backend.permissions import PermissionMode
 from jarvis.backend.plugin_manager import PluginManager
+from jarvis.backend.routines import RoutineStore
+from jarvis.backend.setup_assistant import SetupAssistant
 from jarvis.backend.simulation_engine import SimulationEngine
 from jarvis.backend.tool_registry import ToolContext, ToolRegistry
+from jarvis.backend.today_center import TodayCenter
+from jarvis.backend.trust_rules import TrustRulesStore
 from jarvis.backend.undo_manager import UndoManager
 from jarvis.connectors.android_connector import (
+    AndroidConnector,
     AndroidAdbConnector,
     AndroidKdeConnectConnector,
     AndroidLocalSendConnector,
@@ -48,13 +60,38 @@ from jarvis.connectors.android_connector import (
 from jarvis.connectors.app_connector_base import ApplicationConnector
 from jarvis.connectors.browser_connector import BrowserConnector
 from jarvis.connectors.discord_connector import DiscordConnector
+from jarvis.connectors.file_explorer_connector import FileExplorerConnector
 from jarvis.connectors.game_launcher_connector import GameLauncherConnector
+from jarvis.connectors.home_assistant_connector import HomeAssistantConnector
+from jarvis.connectors.media_connector import MediaConnector
 from jarvis.connectors.obs_connector import ObsConnector
 from jarvis.connectors.spotify_connector import SpotifyConnector
 from jarvis.connectors.vscode_connector import VsCodeConnector
 from jarvis.connectors.windows_connector import WindowsConnector
+from jarvis.connectors.windows_settings_connector import WindowsSettingsConnector
 from jarvis.internet.web_search import WebSearchProvider
-from jarvis.tools.register import register_file_tools, register_phase1_tools, register_phase2_tools, register_phase3_tools, register_phase4_tools
+from jarvis.smart_home.entity_registry import EntityRegistry
+from jarvis.smart_home.home_assistant_client import HomeAssistantClient
+from jarvis.smart_home.private_vault import PrivateVault
+from jarvis.smart_home.room_resolver import RoomResolver
+from jarvis.smart_home.scene_manager import SceneManager
+from jarvis.smart_home.smart_home_config import SmartHomeConfigStore
+from jarvis.smart_home.smart_home_connector import SmartHomeConnector
+from jarvis.smart_home.smart_home_intents import SmartHomeIntentResolver
+from jarvis.smart_home.smart_home_memory import SmartHomeMemory
+from jarvis.smart_home.smart_home_safety import SmartHomeSafety
+from jarvis.tools.register import (
+    register_advanced_pack_tools,
+    register_file_tools,
+    register_phase1_tools,
+    register_phase2_tools,
+    register_phase3_tools,
+    register_phase4_tools,
+    register_phase5_tools,
+    register_phase6_tools,
+    register_phase7_tools,
+    register_smart_home_tools,
+)
 from jarvis.voice.voice_command_router import VoiceCommandRouter
 from jarvis.voice.voice_input import VoiceInputInterface
 from jarvis.voice.voice_output import VoiceOutputInterface
@@ -69,6 +106,19 @@ class JarvisRuntime:
     macros: MacroStore
     connector_builder: AppConnectorBuilder
     file_manager: SafeFileManager
+    android_bridge: AndroidBridge
+    mode_planner: ModePlanner
+    routines: RoutineStore
+    today_center: TodayCenter
+    trust_rules: TrustRulesStore
+    action_firewall: ActionFirewall
+    autopilot: AutopilotService
+    goals: GoalStore
+    task_planner: TaskPlanner
+    quality_critic: QualityCritic
+    next_best_step: NextBestStepEngine
+    setup_assistant: SetupAssistant
+    smart_home: SmartHomeConnector
     context_stack: ContextStack
     connectors: ConnectorRegistry
     tools: ToolRegistry
@@ -90,6 +140,8 @@ class JarvisRuntime:
     voice_output: VoiceOutputInterface
     voice_router: VoiceCommandRouter
     health_monitor: HealthMonitor
+    _fast_status_cache: dict[str, Any] | None = field(default=None, repr=False)
+    _fast_status_cached_at: float = field(default=0.0, repr=False)
 
     def set_mode(self, mode: str) -> dict[str, Any]:
         self.broker.set_mode(PermissionMode.from_value(mode))
@@ -99,8 +151,9 @@ class JarvisRuntime:
         text = message.strip()
         if not text:
             return {"status": "ERROR", "message": "Message cannot be empty.", "data": {}}
-        if " ".join(text.lower().split()) in {"stop", "jarvis stop", "jarvis zatrzymaj", "zatrzymaj"}:
-            return self.broker.trigger_emergency_stop(source="chat").to_dict()
+        fast = self.handle_fast_path(text, source="chat")
+        if fast is not None:
+            return fast
         if text == "/status":
             return self.broker.execute("system.status", original_command=text).to_dict()
         if text == "/notes":
@@ -182,6 +235,10 @@ class JarvisRuntime:
         return parsed.to_dict()
 
     def handle_natural_command(self, message: str, simulate: bool = False) -> dict[str, Any]:
+        if not simulate:
+            fast = self.handle_fast_path(message, source="natural_command")
+            if fast is not None:
+                return fast
         preview_command = self._extract_plan_preview_command(message)
         if preview_command is not None:
             return self.preview_natural_command(preview_command)
@@ -211,6 +268,51 @@ class JarvisRuntime:
         result = self.action_queue.run_parsed_command(parsed, simulate=simulate)
         self._update_context_from_queue_result(result)
         return result
+
+    def handle_fast_path(self, message: str, source: str = "runtime") -> dict[str, Any] | None:
+        started = time.perf_counter()
+        normalized = self._normalize_command_text(message).strip(" .,!?:;")
+        normalized = self._strip_fast_wake_prefix(normalized)
+        response: dict[str, Any] | None = None
+        if normalized in {"witam", "siema", "hej", "czesc", "hello", "hi"}:
+            response = {"status": "SUCCESS", "message": "Witam. Jarvis jest gotowy.", "data": {"kind": "greeting"}}
+        elif normalized in {"dzieki", "dziekuje", "thanks", "thank you"}:
+            response = {"status": "SUCCESS", "message": "Nie ma sprawy.", "data": {"kind": "thanks"}}
+        elif normalized in {"stop", "zatrzymaj"}:
+            response = self.broker.trigger_emergency_stop(source=f"fast_path:{source}").to_dict()
+            response.setdefault("data", {})["kind"] = "emergency_stop"
+        elif normalized in {"anuluj", "cancel"}:
+            response = self.action_queue.cancel_pending()
+            response.setdefault("data", {})["kind"] = "cancel"
+        elif normalized in {"status", "status systemu", "status pc"}:
+            now = time.monotonic()
+            cached = self._fast_status_cache is not None and now - self._fast_status_cached_at < 2.0
+            if not cached:
+                self._fast_status_cache = self.broker.execute(
+                    "system.status",
+                    original_command=f"fast path {message}",
+                ).to_dict()
+                self._fast_status_cached_at = now
+            response = dict(self._fast_status_cache or {})
+            response.setdefault("data", {})["cached"] = cached
+            response["data"]["kind"] = "status"
+        if response is None:
+            return None
+        latency_ms = round((time.perf_counter() - started) * 1000, 3)
+        response["fast_path"] = True
+        response["llm_called"] = False
+        response["latency_ms"] = latency_ms
+        self.logger.action(
+            {
+                "event": "fast_path",
+                "source": source,
+                "command": normalized,
+                "latency_ms": latency_ms,
+                "llm_called": False,
+                "status": response.get("status"),
+            }
+        )
+        return response
 
     def preview_natural_command(self, message: str) -> dict[str, Any]:
         parsed = self.ncu.parse(message)
@@ -334,6 +436,13 @@ class JarvisRuntime:
         text = text.replace("ł", "l")
         return " ".join(text.split())
 
+    def _strip_fast_wake_prefix(self, value: str) -> str:
+        result = value
+        for prefix in ["hej jarvis ", "ej jarvis ", "dobra jarvis ", "jarvis "]:
+            if result.startswith(prefix):
+                return result[len(prefix) :].strip()
+        return result
+
     def _update_context_from_queue_result(self, result: dict[str, Any]) -> None:
         items = result.get("items", [])
         if isinstance(items, list):
@@ -354,21 +463,53 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
     config = load_config(root_dir)
     logger = JsonlLogger(config.logs_dir)
     memory = MemoryStore(config.db_path, logger=logger)
+    trust_rules = TrustRulesStore(config.data_dir / "trust_rules.json", logger=logger)
+    action_firewall = ActionFirewall(trust_rules)
+    autopilot = AutopilotService(trust_rules, action_firewall)
+    goals = GoalStore(config.data_dir / "goals.json", logger=logger)
+    task_planner = TaskPlanner()
+    quality_critic = QualityCritic(config.logs_dir)
+    next_best_step = NextBestStepEngine(goals)
+    smart_home_config = SmartHomeConfigStore(config.data_dir / "smart_home_config.json")
+    smart_home_vault = PrivateVault(config.data_dir / "vault" / "home_assistant_token.dpapi")
+    smart_home_entities = EntityRegistry(config.data_dir / "smart_home_entities.json")
+    smart_home_rooms = RoomResolver(default_room=str(smart_home_config.snapshot().get("default_room", "")))
+    smart_home_scenes = SceneManager(config.data_dir / "smart_home_scenes.json")
+    smart_home_client = HomeAssistantClient(smart_home_config, smart_home_vault.get)
+    smart_home = SmartHomeConnector(
+        smart_home_config,
+        smart_home_vault,
+        smart_home_client,
+        smart_home_entities,
+        smart_home_rooms,
+        smart_home_scenes,
+        SmartHomeSafety(),
+        SmartHomeMemory(config.logs_dir / "smart_home_actions.jsonl"),
+        trust_rules=trust_rules,
+    )
     aliases = AliasStore(config.data_dir / "aliases.json", logger=logger)
     macros = MacroStore(config.data_dir / "macros.json", logger=logger)
     connector_builder = AppConnectorBuilder(config.data_dir / "custom_connectors.json", logger=logger)
     file_manager = SafeFileManager(config=config, logger=logger)
+    android_bridge = AndroidBridge(config=config, logger=logger)
+    mode_planner = ModePlanner()
+    routines = RoutineStore(config.data_dir / "routines.json", logger=logger)
     context_stack = ContextStack(logger=logger)
     undo_manager = UndoManager(memory=memory, logger=logger)
 
     connectors = ConnectorRegistry()
     connectors.register(WindowsConnector(config))
     connectors.register(BrowserConnector())
+    connectors.register(AndroidConnector())
+    connectors.register(FileExplorerConnector(config))
+    connectors.register(MediaConnector(config))
     connectors.register(SpotifyConnector(config))
     connectors.register(DiscordConnector(config))
     connectors.register(ObsConnector(config))
     connectors.register(VsCodeConnector(config))
     connectors.register(GameLauncherConnector(config))
+    connectors.register(WindowsSettingsConnector(config))
+    connectors.register(HomeAssistantConnector(smart_home))
     for manifest in connector_builder.list_manifests():
         connectors.register(ApplicationConnector(manifest.to_definition(), config))
     ntfy_client = NtfyClient(config)
@@ -383,6 +524,13 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
     connectors.register(AndroidAdbConnector(adb_bridge))
     scrcpy_launcher = ScrcpyLauncher(config, adb_bridge=adb_bridge)
     connectors.register(AndroidScrcpyConnector(scrcpy_launcher))
+    today_center = TodayCenter(config=config, memory=memory, connectors=connectors, android_bridge=android_bridge)
+    setup_assistant = SetupAssistant(config=config, connectors=connectors)
+
+    plugins = PluginManager(config.root_dir / "jarvis" / "plugins", state_path=config.data_dir / "plugins.json", logger=logger)
+    plugins.load()
+    voice_input = VoiceInputInterface()
+    voice_output = VoiceOutputInterface()
 
     tools = ToolRegistry()
     context = ToolContext(
@@ -390,16 +538,38 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
         logger=logger,
         connectors=connectors,
         memory=memory,
+        tool_registry=tools,
         aliases=aliases,
         macros=macros,
         connector_builder=connector_builder,
         file_manager=file_manager,
+        android_bridge=android_bridge,
+        mode_planner=mode_planner,
+        routines=routines,
+        today_center=today_center,
+        plugin_manager=plugins,
+        voice_input=voice_input,
+        voice_output=voice_output,
+        trust_rules=trust_rules,
+        action_firewall=action_firewall,
+        autopilot=autopilot,
+        goals=goals,
+        task_planner=task_planner,
+        quality_critic=quality_critic,
+        next_best_step=next_best_step,
+        setup_assistant=setup_assistant,
+        smart_home=smart_home,
         undo_manager=undo_manager,
     )
     register_phase1_tools(tools)
     register_phase2_tools(tools)
     register_phase3_tools(tools)
     register_phase4_tools(tools)
+    register_phase5_tools(tools)
+    register_phase6_tools(tools)
+    register_phase7_tools(tools)
+    register_advanced_pack_tools(tools)
+    register_smart_home_tools(tools)
     register_file_tools(tools)
 
     default_mode = PermissionMode.from_value(config.default_mode)
@@ -409,13 +579,18 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
         logger=logger,
         default_mode=default_mode,
         undo_manager=undo_manager,
+        action_firewall=action_firewall,
     )
+    context.broker = broker
+    autopilot.bind_broker(broker)
     simulation_engine = SimulationEngine(broker=broker)
     action_queue = ActionQueue(broker=broker, simulation_engine=simulation_engine, logger=logger)
-    ncu = NaturalCommandUnderstanding(aliases=aliases, macros=macros, context=context_stack)
-
-    plugins = PluginManager(config.root_dir / "jarvis" / "plugins", logger=logger)
-    plugins.load()
+    ncu = NaturalCommandUnderstanding(
+        aliases=aliases,
+        macros=macros,
+        context=context_stack,
+        smart_home_intents=SmartHomeIntentResolver(),
+    )
 
     ollama = OllamaClient(config, logger=logger)
     model_registry = ModelRegistry(config=config, ollama=ollama)
@@ -431,8 +606,6 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
         vision_smoke=vision_smoke,
     )
     web_search = WebSearchProvider(config)
-    voice_input = VoiceInputInterface()
-    voice_output = VoiceOutputInterface()
     voice_router = VoiceCommandRouter(broker)
     health_monitor = HealthMonitor(
         tool_registry=tools,
@@ -443,6 +616,19 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
         macros=macros,
         connector_builder=connector_builder,
         file_manager=file_manager,
+        android_bridge=android_bridge,
+        mode_planner=mode_planner,
+        routines=routines,
+        today_center=today_center,
+        trust_rules=trust_rules,
+        action_firewall=action_firewall,
+        autopilot=autopilot,
+        goals=goals,
+        task_planner=task_planner,
+        quality_critic=quality_critic,
+        next_best_step=next_best_step,
+        setup_assistant=setup_assistant,
+        smart_home=smart_home,
         context_stack=context_stack,
         broker=broker,
         action_queue=action_queue,
@@ -456,6 +642,7 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
         voice_output=voice_output,
         logger=logger,
     )
+    context.health_monitor = health_monitor
 
     return JarvisRuntime(
         config=config,
@@ -465,6 +652,19 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
         macros=macros,
         connector_builder=connector_builder,
         file_manager=file_manager,
+        android_bridge=android_bridge,
+        mode_planner=mode_planner,
+        routines=routines,
+        today_center=today_center,
+        trust_rules=trust_rules,
+        action_firewall=action_firewall,
+        autopilot=autopilot,
+        goals=goals,
+        task_planner=task_planner,
+        quality_critic=quality_critic,
+        next_best_step=next_best_step,
+        setup_assistant=setup_assistant,
+        smart_home=smart_home,
         context_stack=context_stack,
         connectors=connectors,
         tools=tools,

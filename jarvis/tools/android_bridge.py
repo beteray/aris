@@ -11,7 +11,6 @@ from jarvis.connectors.android_connector import (
     AndroidAdbConnector,
     AndroidKdeConnectConnector,
     AndroidLocalSendConnector,
-    AndroidNtfyConnector,
     AndroidScrcpyConnector,
     AndroidSyncthingConnector,
 )
@@ -58,21 +57,18 @@ def _file_sensitive_gate(path: Path, args: dict[str, Any]) -> ToolExecution | No
     return _sensitive_send_gate(text, args)
 
 
+def _bridge(context: ToolContext):
+    if context.android_bridge is None:
+        raise RuntimeError("Android bridge is not available.")
+    return context.android_bridge
+
+
 def android_status_tool(args: dict[str, Any], context: ToolContext) -> ToolExecution:
-    checks = []
-    for connector_id in ANDROID_IDS:
-        connector = context.connectors.get(connector_id)
-        if connector is None:
-            continue
-        checks.append(connector.health_check().to_dict())
-    working = sum(1 for check in checks if check["status"] == FeatureStatus.WORKING.value)
+    report = _bridge(context).status(context.connectors)
     return ToolExecution.success(
         "Android status collected.",
-        data={
-            "summary": f"{working}/{len(checks)} Android bridges working",
-            "checks": checks,
-        },
-        verification={"verified": True, "count": len(checks)},
+        data=report,
+        verification={"verified": True, "count": report["total_count"]},
     )
 
 
@@ -85,42 +81,7 @@ def android_send_text_tool(args: dict[str, Any], context: ToolContext) -> ToolEx
     if sensitive is not None:
         return sensitive
 
-    attempts: list[dict[str, Any]] = []
-    ntfy = context.connectors.get("android_ntfy")
-    if isinstance(ntfy, AndroidNtfyConnector):
-        health = ntfy.health_check()
-        if health.status != FeatureStatus.NOT_CONFIGURED:
-            try:
-                result = ntfy.send_notification(title=title, message=message)
-                return ToolExecution.success(
-                    "Text sent to Android through ntfy.",
-                    data={"provider": "ntfy", "delivery_status": "SENT", **result},
-                    verification={"verified": bool(result.get("verified"))},
-                )
-            except Exception as exc:
-                attempts.append({"provider": "ntfy", "error": str(exc)})
-
-    syncthing = context.connectors.get("android_syncthing")
-    if isinstance(syncthing, AndroidSyncthingConnector):
-        health = syncthing.health_check()
-        if health.status == FeatureStatus.WORKING:
-            try:
-                result = syncthing.send_text(title=title, text=message)
-                return ToolExecution.success(
-                    "Text queued for Android through Syncthing.",
-                    data={"delivery_status": "QUEUED", **result},
-                    verification={
-                        "verified": bool(result.get("verified")),
-                        "path_exists": Path(str(result.get("path", ""))).exists(),
-                    },
-                )
-            except Exception as exc:
-                attempts.append({"provider": "syncthing", "error": str(exc)})
-
-    return ToolExecution.not_configured(
-        "No Android text delivery bridge is configured. Configure ntfy topic or Syncthing shared folder.",
-        data={"delivery_status": "FAILED" if attempts else "NOT_CONFIGURED", "attempts": attempts},
-    )
+    return _bridge(context).send_text(title=title, message=message, connectors=context.connectors)
 
 
 def android_syncthing_send_text_tool(args: dict[str, Any], context: ToolContext) -> ToolExecution:
@@ -146,43 +107,23 @@ def android_send_file_tool(args: dict[str, Any], context: ToolContext) -> ToolEx
     source_value = str(args.get("source", "")).strip()
     if not source_value:
         return ToolExecution.error("Missing required argument: source")
-    attempts: list[dict[str, Any]] = []
     source = Path(source_value)
     sensitive = _file_sensitive_gate(source, args)
     if sensitive is not None:
         return sensitive
+    return _bridge(context).send_file(source=source, connectors=context.connectors, remote_path=args.get("remote_path"))
 
-    syncthing = context.connectors.get("android_syncthing")
-    if isinstance(syncthing, AndroidSyncthingConnector) and syncthing.health_check().status == FeatureStatus.WORKING:
-        try:
-            result = syncthing.send_file(source=source)
-            return ToolExecution.success(
-                "File queued for Android through Syncthing.",
-                data={"delivery_status": "QUEUED", **result},
-                verification={
-                    "verified": bool(result.get("verified")),
-                    "path_exists": Path(str(result.get("path", ""))).exists(),
-                },
-            )
-        except Exception as exc:
-            attempts.append({"provider": "syncthing", "error": str(exc)})
 
-    adb = context.connectors.get("android_adb")
-    if isinstance(adb, AndroidAdbConnector) and adb.health_check().status == FeatureStatus.WORKING:
-        try:
-            result = adb.push_file(source=source, remote_path=args.get("remote_path"))
-            return ToolExecution.success(
-                "File pushed to Android through ADB.",
-                data={"provider": "adb", "delivery_status": "SENT", **result},
-                verification={"verified": bool(result.get("verified"))},
-            )
-        except Exception as exc:
-            attempts.append({"provider": "adb", "error": str(exc)})
-
-    return ToolExecution.not_configured(
-        "No Android file delivery bridge is configured. Configure Syncthing or ADB.",
-        data={"delivery_status": "FAILED" if attempts else "NOT_CONFIGURED", "attempts": attempts},
+def android_queue_tool(args: dict[str, Any], context: ToolContext) -> ToolExecution:
+    return ToolExecution.success(
+        "Android queue loaded.",
+        data=_bridge(context).queue_summary(),
+        verification={"verified": True},
     )
+
+
+def android_retry_queue_tool(args: dict[str, Any], context: ToolContext) -> ToolExecution:
+    return _bridge(context).retry_queue(context.connectors)
 
 
 def android_adb_status_tool(args: dict[str, Any], context: ToolContext) -> ToolExecution:

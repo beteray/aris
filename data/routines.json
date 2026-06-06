@@ -1,0 +1,38 @@
+{
+  "focus_check": {
+    "name": "focus_check",
+    "enabled": false,
+    "description": "Preview focus mode steps without changing apps or settings.",
+    "steps": [
+      {
+        "tool_name": "mode.focus.plan",
+        "args": {},
+        "risk": "READ_ONLY",
+        "requires_confirmation": false
+      }
+    ],
+    "updated_at": "2026-06-05T19:25:46.710592+00:00",
+    "hidden": false
+  },
+  "morning_brief": {
+    "name": "morning_brief",
+    "enabled": false,
+    "description": "Prepare a visible morning summary.",
+    "steps": [
+      {
+        "tool_name": "today.snapshot",
+        "args": {},
+        "risk": "READ_ONLY",
+        "requires_confirmation": false
+      },
+      {
+        "tool_name": "today.next_step",
+        "args": {},
+        "risk": "READ_ONLY",
+        "requires_confirmation": false
+      }
+    ],
+    "updated_at": "2026-06-05T19:25:46.710592+00:00",
+    "hidden": false
+  }
+}

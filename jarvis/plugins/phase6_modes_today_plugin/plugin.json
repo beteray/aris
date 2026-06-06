@@ -1,0 +1,39 @@
+{
+  "name": "phase6_modes_today_plugin",
+  "version": "0.6.0",
+  "description": "Phase 6 visible mode planners, routines, and Today Center.",
+  "enabled": true,
+  "tools": [
+    "mode.gaming.plan",
+    "mode.streaming.plan",
+    "mode.focus.plan",
+    "mode.school.plan",
+    "routines.list",
+    "routines.set_enabled",
+    "routines.preview",
+    "today.snapshot",
+    "today.next_step"
+  ],
+  "risk_levels": {
+    "mode.gaming.plan": "READ_ONLY",
+    "mode.streaming.plan": "READ_ONLY",
+    "mode.focus.plan": "READ_ONLY",
+    "mode.school.plan": "READ_ONLY",
+    "routines.list": "READ_ONLY",
+    "routines.set_enabled": "LOW_RISK",
+    "routines.preview": "READ_ONLY",
+    "today.snapshot": "READ_ONLY",
+    "today.next_step": "READ_ONLY"
+  },
+  "permissions": {
+    "mode.gaming.plan": "SAFE",
+    "mode.streaming.plan": "SAFE",
+    "mode.focus.plan": "SAFE",
+    "mode.school.plan": "SAFE",
+    "routines.list": "SAFE",
+    "routines.set_enabled": "ASSIST",
+    "routines.preview": "SAFE",
+    "today.snapshot": "SAFE",
+    "today.next_step": "SAFE"
+  }
+}

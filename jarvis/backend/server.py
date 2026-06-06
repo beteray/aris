@@ -44,6 +44,7 @@ class CommandRequest(BaseModel):
 
 
 class ConfirmRequest(BaseModel):
+    confirmed: bool = False
     confirmation_kind: str | None = None
 
 
@@ -94,12 +95,12 @@ def get_runtime() -> JarvisRuntime:
     return _runtime
 
 
-app = FastAPI(title="Jarvis Core Layer", version="0.4.0")
+app = FastAPI(title="Jarvis Core Layer", version="1.0.0")
 
 
 @app.get("/")
 def root() -> dict[str, str]:
-    return {"name": "Jarvis Core Layer for Windows", "phase": "4"}
+    return {"name": "Jarvis Core Layer for Windows", "phase": "7+improvement-pack"}
 
 
 @app.get("/health")
@@ -272,9 +273,34 @@ def android_launch_scrcpy(request: ConfirmRequest) -> dict[str, Any]:
         "android.scrcpy_launch",
         args={},
         original_command="api launch scrcpy",
-        confirmed=True,
+        confirmed=request.confirmed,
         confirmation_kind=request.confirmation_kind,
     ).to_dict()
+
+
+@app.get("/setup/status")
+def setup_status() -> dict[str, Any]:
+    return get_runtime().broker.execute("setup.status", original_command="api setup status").to_dict()
+
+
+@app.get("/brain/dashboard")
+def brain_dashboard() -> dict[str, Any]:
+    return get_runtime().broker.execute("brain.dashboard", original_command="api brain dashboard").to_dict()
+
+
+@app.get("/autopilot/status")
+def autopilot_status() -> dict[str, Any]:
+    return get_runtime().broker.execute("autopilot.status", original_command="api autopilot status").to_dict()
+
+
+@app.get("/smart-home/status")
+def smart_home_status() -> dict[str, Any]:
+    return get_runtime().broker.execute("smart_home.status", original_command="api smart home status").to_dict()
+
+
+@app.post("/smart-home/discover")
+def smart_home_discover() -> dict[str, Any]:
+    return get_runtime().broker.execute("smart_home.discover", original_command="api smart home discover").to_dict()
 
 
 @app.get("/app-connectors")

@@ -124,6 +124,15 @@ class ActionQueue:
     def pending_confirmation(self) -> QueueItem | None:
         return self._pending_confirmation
 
+    def cancel_pending(self) -> dict[str, Any]:
+        item = self._pending_confirmation
+        self._pending_confirmation = None
+        return {
+            "status": "CANCELLED" if item is not None else "NOTHING_TO_CANCEL",
+            "message": "Pending action cancelled." if item is not None else "No pending action to cancel.",
+            "item": item.to_dict() if item is not None else None,
+        }
+
     def recent(self, limit: int = 20) -> list[QueueItem]:
         return self._items[-max(1, min(limit, 100)) :]
 

@@ -8,6 +8,8 @@ from jarvis.tools.android_bridge import (
     android_kdeconnect_ping_tool,
     android_kdeconnect_share_tool,
     android_localsend_launch_tool,
+    android_queue_tool,
+    android_retry_queue_tool,
     android_scrcpy_launch_tool,
     android_send_file_tool,
     android_send_text_tool,
@@ -15,9 +17,31 @@ from jarvis.tools.android_bridge import (
     android_syncthing_send_text_tool,
 )
 from jarvis.tools.android_notifications import send_ntfy_notification_tool
+from jarvis.tools.advanced_pack import (
+    action_firewall_evaluate_tool,
+    autopilot_execute_tool,
+    autopilot_set_enabled_tool,
+    autopilot_status_tool,
+    brain_dashboard_tool,
+    goals_create_tool,
+    goals_list_tool,
+    goals_set_status_tool,
+    next_best_step_tool,
+    privacy_mode_set_tool,
+    quality_critic_review_tool,
+    self_repair_plan_tool,
+    setup_plan_tool,
+    setup_status_tool,
+    task_planner_plan_tool,
+    trust_rules_list_tool,
+    trust_rules_remove_tool,
+    trust_rules_set_tool,
+)
 from jarvis.tools.app_connectors import (
+    app_connector_capabilities_tool,
     app_connector_launch_tool,
     app_connector_list_tool,
+    app_connector_search_tool,
     app_connector_status_tool,
     connector_builder_create_tool,
     connector_builder_inspect_process_tool,
@@ -26,7 +50,20 @@ from jarvis.tools.app_connectors import (
     vscode_open_path_tool,
 )
 from jarvis.tools.app_control import launch_app_tool
+from jarvis.tools.backup import backup_create_tool, backup_restore_tool
 from jarvis.tools.browser_control import open_url_tool
+from jarvis.tools.browser_research import (
+    browser_extract_links_tool,
+    browser_page_read_tool,
+    browser_research_tool,
+    browser_search_tool,
+)
+from jarvis.tools.coding import (
+    coding_check_requirements_tool,
+    coding_project_info_tool,
+    coding_read_logs_tool,
+    coding_run_tests_tool,
+)
 from jarvis.tools.file_manager import (
     file_allowed_folders_tool,
     file_backup_file_tool,
@@ -56,6 +93,69 @@ from jarvis.tools.file_manager import (
 from jarvis.tools.macros import list_macros_tool, set_macro_tool
 from jarvis.tools.memory_tools import save_correction_memory_tool
 from jarvis.tools.notes import create_note_tool, list_notes_tool
+from jarvis.tools.phase6 import (
+    mode_focus_plan_tool,
+    mode_gaming_plan_tool,
+    mode_school_plan_tool,
+    mode_streaming_plan_tool,
+    routines_list_tool,
+    routines_preview_tool,
+    routines_set_enabled_tool,
+    today_next_step_tool,
+    today_snapshot_tool,
+)
+from jarvis.tools.phase7 import (
+    future_modes_status_tool,
+    plugins_health_tool,
+    plugins_list_tool,
+    plugins_set_enabled_tool,
+    voice_status_tool,
+)
+from jarvis.tools.screen import (
+    screen_active_window_tool,
+    screen_explain_visible_error_tool,
+    screen_screenshot_request_tool,
+    screen_status_tool,
+)
+from jarvis.tools.smart_home import (
+    smart_home_activate_scene_tool,
+    smart_home_check_door_open_tool,
+    smart_home_check_window_open_tool,
+    smart_home_close_cover_tool,
+    smart_home_disable_tool,
+    smart_home_disarm_alarm_tool,
+    smart_home_discover_tool,
+    smart_home_get_device_status_tool,
+    smart_home_get_sensor_value_tool,
+    smart_home_get_temperature_tool,
+    smart_home_list_devices_tool,
+    smart_home_list_scenes_tool,
+    smart_home_media_pause_tool,
+    smart_home_media_play_tool,
+    smart_home_media_set_volume_tool,
+    smart_home_open_cover_tool,
+    smart_home_room_status_tool,
+    smart_home_scene_plan_tool,
+    smart_home_set_scene_mapping_tool,
+    smart_home_set_brightness_tool,
+    smart_home_set_color_temperature_tool,
+    smart_home_set_color_tool,
+    smart_home_set_hvac_mode_tool,
+    smart_home_set_temperature_tool,
+    smart_home_status_tool,
+    smart_home_stop_cover_tool,
+    smart_home_toggle_light_tool,
+    smart_home_toggle_switch_tool,
+    smart_home_toggle_fan_tool,
+    smart_home_trigger_automation_tool,
+    smart_home_turn_off_light_tool,
+    smart_home_turn_off_switch_tool,
+    smart_home_turn_on_light_tool,
+    smart_home_turn_on_switch_tool,
+    smart_home_turn_off_fan_tool,
+    smart_home_turn_on_fan_tool,
+    smart_home_unlock_lock_tool,
+)
 from jarvis.tools.system_status import system_status_tool
 from jarvis.tools.undo import undo_last_tool
 
@@ -213,6 +313,24 @@ def register_phase3_tools(registry: ToolRegistry) -> None:
     )
     registry.register(
         ToolSpec(
+            name="android.queue",
+            description="Read queued Android delivery items.",
+            risk=RiskLevel.READ_ONLY,
+            required_mode=PermissionMode.SAFE,
+            handler=android_queue_tool,
+        )
+    )
+    registry.register(
+        ToolSpec(
+            name="android.retry_queue",
+            description="Retry queued Android delivery items through configured bridges.",
+            risk=RiskLevel.MEDIUM_RISK,
+            required_mode=PermissionMode.CONTROL,
+            handler=android_retry_queue_tool,
+        )
+    )
+    registry.register(
+        ToolSpec(
             name="android.adb_status",
             description="Read ADB availability and connected devices.",
             risk=RiskLevel.READ_ONLY,
@@ -288,6 +406,24 @@ def register_phase4_tools(registry: ToolRegistry) -> None:
     )
     registry.register(
         ToolSpec(
+            name="app_connector.search",
+            description="Prepare a connector search/open fallback without claiming playback.",
+            risk=RiskLevel.LOW_RISK,
+            required_mode=PermissionMode.ASSIST,
+            handler=app_connector_search_tool,
+        )
+    )
+    registry.register(
+        ToolSpec(
+            name="app_connector.capabilities",
+            description="List connector capabilities and limitations.",
+            risk=RiskLevel.READ_ONLY,
+            required_mode=PermissionMode.SAFE,
+            handler=app_connector_capabilities_tool,
+        )
+    )
+    registry.register(
+        ToolSpec(
             name="vscode.open_path",
             description="Open an existing file or folder in VS Code.",
             risk=RiskLevel.LOW_RISK,
@@ -331,6 +467,265 @@ def register_phase4_tools(registry: ToolRegistry) -> None:
             handler=connector_builder_teach_macro_tool,
         )
     )
+
+
+def register_phase5_tools(registry: ToolRegistry) -> None:
+    read_only_tools = [
+        ("screen.status", "Read honest screen capability status.", screen_status_tool),
+        ("screen.active_window", "Read the active window title when available.", screen_active_window_tool),
+        ("screen.explain_visible_error", "Report whether visible-error explanation is configured.", screen_explain_visible_error_tool),
+        ("browser.search", "Search via configured SearXNG only.", browser_search_tool),
+        ("browser.page_read", "Read text from an explicit http/https page URL.", browser_page_read_tool),
+        ("browser.extract_links", "Extract links from an explicit http/https page URL.", browser_extract_links_tool),
+        ("browser.research", "Collect search results through configured SearXNG.", browser_research_tool),
+        ("coding.project_info", "Read local project metadata.", coding_project_info_tool),
+        ("coding.read_logs", "Read recent local Jarvis JSONL logs.", coding_read_logs_tool),
+        ("coding.check_requirements", "Run pip check for the current environment.", coding_check_requirements_tool),
+    ]
+    for name, description, handler in read_only_tools:
+        registry.register(
+            ToolSpec(
+                name=name,
+                description=description,
+                risk=RiskLevel.READ_ONLY,
+                required_mode=PermissionMode.SAFE,
+                handler=handler,
+            )
+        )
+
+    registry.register(
+        ToolSpec(
+            name="screen.screenshot_request",
+            description="Request a screenshot capability check; screenshot capture is not silent.",
+            risk=RiskLevel.MEDIUM_RISK,
+            required_mode=PermissionMode.CONTROL,
+            handler=screen_screenshot_request_tool,
+        )
+    )
+    registry.register(
+        ToolSpec(
+            name="coding.run_tests",
+            description="Run pytest on a project-local target after confirmation.",
+            risk=RiskLevel.MEDIUM_RISK,
+            required_mode=PermissionMode.CONTROL,
+            handler=coding_run_tests_tool,
+        )
+    )
+    registry.register(
+        ToolSpec(
+            name="backup.create",
+            description="Create a file/folder backup through the safe file manager.",
+            risk=RiskLevel.MEDIUM_RISK,
+            required_mode=PermissionMode.CONTROL,
+            handler=backup_create_tool,
+        )
+    )
+    registry.register(
+        ToolSpec(
+            name="backup.restore",
+            description="Restore a file backup through the safe file manager.",
+            risk=RiskLevel.MEDIUM_RISK,
+            required_mode=PermissionMode.CONTROL,
+            handler=backup_restore_tool,
+        )
+    )
+
+
+def register_phase6_tools(registry: ToolRegistry) -> None:
+    read_only_tools = [
+        ("mode.gaming.plan", "Prepare a visible gaming mode plan.", mode_gaming_plan_tool),
+        ("mode.streaming.plan", "Prepare a visible streaming mode plan.", mode_streaming_plan_tool),
+        ("mode.focus.plan", "Prepare a visible focus mode plan.", mode_focus_plan_tool),
+        ("mode.school.plan", "Prepare a visible school mode plan.", mode_school_plan_tool),
+        ("routines.list", "List visible routines.", routines_list_tool),
+        ("routines.preview", "Preview a routine without running it.", routines_preview_tool),
+        ("today.snapshot", "Assemble a local Today Center snapshot.", today_snapshot_tool),
+        ("today.next_step", "Prepare the next suggested brokered step.", today_next_step_tool),
+    ]
+    for name, description, handler in read_only_tools:
+        registry.register(
+            ToolSpec(
+                name=name,
+                description=description,
+                risk=RiskLevel.READ_ONLY,
+                required_mode=PermissionMode.SAFE,
+                handler=handler,
+            )
+        )
+    registry.register(
+        ToolSpec(
+            name="routines.set_enabled",
+            description="Enable or disable a visible local routine.",
+            risk=RiskLevel.LOW_RISK,
+            required_mode=PermissionMode.ASSIST,
+            handler=routines_set_enabled_tool,
+        )
+    )
+
+
+def register_phase7_tools(registry: ToolRegistry) -> None:
+    read_only_tools = [
+        ("voice.status", "Read detailed voice/STT/TTS/wake-word status.", voice_status_tool),
+        ("plugins.list", "List plugin manifests and enabled state without loading code.", plugins_list_tool),
+        ("plugins.health", "Read plugin manifest health.", plugins_health_tool),
+        ("future_modes.status", "Read disabled/future mode statuses.", future_modes_status_tool),
+    ]
+    for name, description, handler in read_only_tools:
+        registry.register(
+            ToolSpec(
+                name=name,
+                description=description,
+                risk=RiskLevel.READ_ONLY,
+                required_mode=PermissionMode.SAFE,
+                handler=handler,
+            )
+        )
+    registry.register(
+        ToolSpec(
+            name="plugins.set_enabled",
+            description="Enable or disable a manifest-only plugin.",
+            risk=RiskLevel.LOW_RISK,
+            required_mode=PermissionMode.ASSIST,
+            handler=plugins_set_enabled_tool,
+        )
+    )
+
+
+def register_advanced_pack_tools(registry: ToolRegistry) -> None:
+    read_only_tools = [
+        ("trust_rules.list", "List visible local Trust Rules.", trust_rules_list_tool),
+        ("autopilot.status", "Read Autopilot and Privacy Mode status.", autopilot_status_tool),
+        ("action_firewall.evaluate", "Evaluate a proposed action without executing it.", action_firewall_evaluate_tool),
+        ("goals.list", "List local goals.", goals_list_tool),
+        ("task_planner.plan", "Prepare a visible brokered task plan.", task_planner_plan_tool),
+        ("next_best_step.suggest", "Suggest a visible next brokered step.", next_best_step_tool),
+        ("quality_critic.review", "Review real recent action results.", quality_critic_review_tool),
+        ("brain.dashboard", "Read health, Autopilot, goals, quality, and next-step status.", brain_dashboard_tool),
+        ("setup.status", "Detect local setup components and configuration.", setup_status_tool),
+        ("setup.plan", "Prepare setup commands/instructions without running them.", setup_plan_tool),
+        ("self_repair.plan", "Diagnose missing components and prepare a non-executing repair plan.", self_repair_plan_tool),
+    ]
+    for name, description, handler in read_only_tools:
+        registry.register(
+            ToolSpec(
+                name=name,
+                description=description,
+                risk=RiskLevel.READ_ONLY,
+                required_mode=PermissionMode.SAFE,
+                handler=handler,
+            )
+        )
+
+    low_risk_tools = [
+        ("trust_rules.set", "Set an always_allow/always_ask/never_allow rule.", trust_rules_set_tool),
+        ("trust_rules.remove", "Remove a Trust Rule.", trust_rules_remove_tool),
+        ("privacy_mode.set", "Enable or disable Privacy Mode.", privacy_mode_set_tool),
+        ("autopilot.set_enabled", "Enable or disable Autopilot.", autopilot_set_enabled_tool),
+        ("autopilot.execute", "Run a target tool through Autopilot, Action Firewall, and Action Broker.", autopilot_execute_tool),
+        ("goals.create", "Create a local goal.", goals_create_tool),
+        ("goals.set_status", "Update a local goal status.", goals_set_status_tool),
+    ]
+    for name, description, handler in low_risk_tools:
+        registry.register(
+            ToolSpec(
+                name=name,
+                description=description,
+                risk=RiskLevel.LOW_RISK,
+                required_mode=PermissionMode.ASSIST,
+                handler=handler,
+            )
+        )
+
+
+def register_smart_home_tools(registry: ToolRegistry) -> None:
+    read_only_tools = [
+        ("smart_home.status", "Read honest Home Assistant and Smart Home status.", smart_home_status_tool),
+        ("smart_home.list_devices", "List locally registered smart home entities.", smart_home_list_devices_tool),
+        ("smart_home.list_scenes", "List Jarvis Smart Scene mappings.", smart_home_list_scenes_tool),
+        ("smart_home.get_device_status", "Read a configured smart home entity state.", smart_home_get_device_status_tool),
+        ("smart_home.get_room_status", "Read configured states for a room.", smart_home_room_status_tool),
+        ("smart_home.get_temperature", "Read a configured temperature sensor.", smart_home_get_temperature_tool),
+        ("smart_home.get_sensor_value", "Read a configured sensor.", smart_home_get_sensor_value_tool),
+        ("smart_home.check_window_open", "Read a configured window sensor.", smart_home_check_window_open_tool),
+        ("smart_home.check_door_open", "Read a configured door sensor.", smart_home_check_door_open_tool),
+        ("smart_home.scene_plan", "Prepare a visible cross-device Smart Scene plan.", smart_home_scene_plan_tool),
+    ]
+    for name, description, handler in read_only_tools:
+        registry.register(
+            ToolSpec(
+                name=name,
+                description=description,
+                risk=RiskLevel.READ_ONLY,
+                required_mode=PermissionMode.SAFE,
+                handler=handler,
+            )
+        )
+
+    low_risk_tools = [
+        ("smart_home.discover", "Discover Home Assistant REST state entities into the local registry.", smart_home_discover_tool),
+        ("smart_home.disable", "Disable optional Smart Home support.", smart_home_disable_tool),
+        ("smart_home.turn_on_light", "Turn on a resolved light and verify its state.", smart_home_turn_on_light_tool),
+        ("smart_home.turn_off_light", "Turn off a resolved light and verify its state.", smart_home_turn_off_light_tool),
+        ("smart_home.toggle_light", "Toggle a resolved light and verify its state.", smart_home_toggle_light_tool),
+        ("smart_home.set_brightness", "Set light brightness and verify the light state.", smart_home_set_brightness_tool),
+        ("smart_home.set_color", "Set a supported light color.", smart_home_set_color_tool),
+        ("smart_home.set_color_temperature", "Set a supported light color temperature.", smart_home_set_color_temperature_tool),
+        ("smart_home.activate_scene", "Activate a resolved Home Assistant scene.", smart_home_activate_scene_tool),
+        ("smart_home.set_scene_mapping", "Create or update a visible local Jarvis Smart Scene mapping.", smart_home_set_scene_mapping_tool),
+        ("smart_home.media_play", "Start configured Home Assistant media playback.", smart_home_media_play_tool),
+        ("smart_home.media_pause", "Pause configured Home Assistant media playback.", smart_home_media_pause_tool),
+        ("smart_home.media_set_volume", "Set configured Home Assistant media volume.", smart_home_media_set_volume_tool),
+    ]
+    for name, description, handler in low_risk_tools:
+        registry.register(
+            ToolSpec(
+                name=name,
+                description=description,
+                risk=RiskLevel.LOW_RISK,
+                required_mode=PermissionMode.ASSIST,
+                handler=handler,
+            )
+        )
+
+    medium_risk_tools = [
+        ("smart_home.turn_on_switch", "Turn on a resolved switch after confirmation.", smart_home_turn_on_switch_tool),
+        ("smart_home.turn_off_switch", "Turn off a resolved switch after confirmation.", smart_home_turn_off_switch_tool),
+        ("smart_home.toggle_switch", "Toggle a resolved switch after confirmation.", smart_home_toggle_switch_tool),
+        ("smart_home.set_temperature", "Set a climate target after confirmation.", smart_home_set_temperature_tool),
+        ("smart_home.set_hvac_mode", "Set HVAC mode after confirmation.", smart_home_set_hvac_mode_tool),
+        ("smart_home.open_cover", "Open a cover after confirmation.", smart_home_open_cover_tool),
+        ("smart_home.close_cover", "Close a cover after confirmation.", smart_home_close_cover_tool),
+        ("smart_home.stop_cover", "Stop a cover after confirmation.", smart_home_stop_cover_tool),
+        ("smart_home.turn_on_fan", "Turn on a fan after confirmation.", smart_home_turn_on_fan_tool),
+        ("smart_home.turn_off_fan", "Turn off a fan after confirmation.", smart_home_turn_off_fan_tool),
+        ("smart_home.toggle_fan", "Toggle a fan after confirmation.", smart_home_toggle_fan_tool),
+        ("smart_home.trigger_automation", "Trigger a configured Home Assistant automation after confirmation.", smart_home_trigger_automation_tool),
+    ]
+    for name, description, handler in medium_risk_tools:
+        registry.register(
+            ToolSpec(
+                name=name,
+                description=description,
+                risk=RiskLevel.MEDIUM_RISK,
+                required_mode=PermissionMode.CONTROL,
+                handler=handler,
+            )
+        )
+
+    high_risk_tools = [
+        ("smart_home.unlock_lock", "Unlock a configured lock only after high-risk safety gates.", smart_home_unlock_lock_tool),
+        ("smart_home.disarm_alarm", "Disarm a configured alarm only after high-risk safety gates.", smart_home_disarm_alarm_tool),
+    ]
+    for name, description, handler in high_risk_tools:
+        registry.register(
+            ToolSpec(
+                name=name,
+                description=description,
+                risk=RiskLevel.HIGH_RISK,
+                required_mode=PermissionMode.CONTROL,
+                handler=handler,
+            )
+        )
 
 
 def register_file_tools(registry: ToolRegistry) -> None:

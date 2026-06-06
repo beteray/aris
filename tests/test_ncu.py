@@ -127,8 +127,9 @@ def test_ncu_save_and_send_asks_when_reference_missing(tmp_path: Path) -> None:
 def test_ncu_parses_keep_open_exception(tmp_path: Path) -> None:
     runtime = create_runtime(tmp_path)
     parsed = runtime.ncu.parse("Tryb grania, ale nie zamykaj Discorda")
-    assert [action.intent for action in parsed.actions] == ["start_gaming_mode", "keep_app_open"]
-    assert parsed.actions[0].implemented is False
+    assert [action.intent for action in parsed.actions] == ["gaming_mode_plan", "keep_app_open"]
+    assert parsed.actions[0].implemented is True
+    assert parsed.actions[0].tool_name == "mode.gaming.plan"
     assert parsed.actions[0].args["exceptions"] == [{"type": "keep_app_open", "target": "Discord"}]
     assert parsed.actions[1].args["exception"] == {"type": "keep_app_open", "target": "Discord"}
 

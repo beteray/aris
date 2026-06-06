@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "autopilot_enabled": false,
+  "privacy_mode": true,
+  "always_allow": [],
+  "always_ask": [
+    "screen.screenshot_request",
+    "files.permanent_delete"
+  ],
+  "never_allow": [
+    "credentials.steal",
+    "security.disable",
+    "shell.hidden_persistence"
+  ]
+}
