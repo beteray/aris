@@ -30,6 +30,7 @@ def main() -> int:
         ("check_setup", [str(python), "tools/check_setup.py"]),
         ("check_advanced_pack", [str(python), "tools/check_advanced_pack.py"]),
         ("check_smart_home", [str(python), "tools/check_smart_home.py"]),
+        ("check_runtime_truthfulness", [str(python), "tools/check_runtime_truthfulness.py"]),
         ("check_runtime_smoke", [str(python), "tools/check_runtime_smoke.py"]),
         ("audit_project", [str(python), "tools/audit_project.py"]),
         ("pip check", [str(python), "-m", "pip", "check"]),

@@ -166,6 +166,7 @@ class ApplicationConnector(BaseConnector):
         target = self.configured_launch_target()
         if target is None:
             raise RuntimeError(f"{self.display_name} executable is not configured or on PATH.")
+        running_before = self.running_processes()
         args = [target, *(extra_args or [])]
         process = subprocess.Popen(
             args,
@@ -174,19 +175,27 @@ class ApplicationConnector(BaseConnector):
             stdin=subprocess.DEVNULL,
             close_fds=True,
         )
-        time.sleep(0.15)
+        time.sleep(0.25)
         still_running = process.poll() is None
+        running_after = self.running_processes()
+        verified = bool(running_after) or still_running
+        verification_method = "configured_process_detected" if running_after else "launched_process_running" if still_running else "unverified"
         return {
             "connector_id": self.connector_id,
             "display_name": self.display_name,
             "target": target,
             "args": args,
             "pid": process.pid,
-            "verified": still_running,
+            "verified": verified,
+            "verification_method": verification_method,
+            "running_before": running_before,
+            "running_after": running_after,
             "verification_note": (
-                "Process is running after launch."
+                "Configured application process was detected after launch."
+                if running_after
+                else "Launched process is running after launch."
                 if still_running
-                else "Process exited immediately after launch; app may have delegated startup."
+                else "Process exited immediately and no configured application process was detected."
             ),
         }
 

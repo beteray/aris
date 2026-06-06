@@ -95,7 +95,7 @@ class ActionQueue:
         status = self._summarize_status(completed)
         payload = {
             "status": status,
-            "message": self._message_for_status(status, parsed),
+            "message": self._message_for_status(status, parsed, completed),
             "parsed": parsed.to_dict(),
             "items": [item.to_dict() for item in completed],
             "pending_confirmation": self._pending_confirmation.to_dict() if self._pending_confirmation else None,
@@ -163,6 +163,20 @@ class ActionQueue:
                 required_confirmation=item.action.required_confirmation,
             )
             result = with_action_feedback(result)
+        elif not simulate and item.action.tool_name.startswith("smart_home."):
+            result = self._smart_home_preflight(item)
+            if result is None:
+                result = self.broker.execute(
+                    item.action.tool_name,
+                    args={
+                        **item.action.args,
+                        "__parsed_intent": item.action.intent,
+                        "__action_plan": item.action.to_dict(),
+                    },
+                    original_command=original_command,
+                    confirmed=confirmed,
+                    confirmation_kind=confirmation_kind,
+                )
         elif simulate:
             result = self.simulation_engine.simulate_action(
                 item.action.tool_name,
@@ -218,7 +232,23 @@ class ActionQueue:
             return "SUCCESS"
         return "PARTIAL"
 
-    def _message_for_status(self, status: str, parsed: ParsedCommand) -> str:
+    def _message_for_status(self, status: str, parsed: ParsedCommand, items: list[QueueItem]) -> str:
+        results = [item.result for item in items if isinstance(item.result, dict)]
+        tool_names = {str(result.get("tool_name", "")) for result in results}
+        if tool_names and all(name in {"app.launch", "app_connector.launch"} for name in tool_names):
+            return self._app_launch_message(items)
+        if any(name.startswith("smart_home.") for name in tool_names):
+            return self._smart_home_message(results)
+        if "setup.status" in tool_names:
+            result = next(result for result in results if result.get("tool_name") == "setup.status")
+            next_step = str(result.get("data", {}).get("next_step", "")).strip()
+            return f"Sprawdziłem rzeczywisty stan konfiguracji. {next_step}".strip()
+        if "setup.plan" in tool_names:
+            return "Przygotowałem wyłącznie plan konfiguracji. Żadna instalacja ani zmiana nie została wykonana."
+        if "self_repair.plan" in tool_names:
+            return "Self-Repair sprawdził zdrowie i konfigurację oraz przygotował plan naprawy. Niczego nie zmieniono."
+        if "system.status" in tool_names and len(results) == 1:
+            return str(results[0].get("message", "Status systemu jest niedostępny."))
         messages = {
             "NEEDS_CONFIRMATION": "Action is waiting for confirmation.",
             "ERROR": "One or more actions failed.",
@@ -228,3 +258,71 @@ class ActionQueue:
             "SUCCESS": parsed.spoken_response,
         }
         return messages.get(status, parsed.spoken_response)
+
+    def _smart_home_preflight(self, item: QueueItem) -> ActionResult | None:
+        service = self.broker.context.smart_home
+        if service is None:
+            message = "Smart Home jest wyłączony albo nieskonfigurowany. Nie mam żadnej podłączonej lampy do sterowania."
+        else:
+            status = service.status()
+            raw_status = str(status.get("status", "NOT_CONFIGURED"))
+            if raw_status in {"DISABLED", "NOT_CONFIGURED"}:
+                message = "Smart Home jest wyłączony albo nieskonfigurowany. Nie mam żadnej podłączonej lampy do sterowania."
+            elif item.action.tool_name in {
+                "smart_home.turn_on_light",
+                "smart_home.turn_off_light",
+                "smart_home.toggle_light",
+                "smart_home.set_brightness",
+                "smart_home.set_color",
+                "smart_home.set_color_temperature",
+            } and int(status.get("entity_count", 0)) == 0:
+                message = "Nie znalazłem skonfigurowanej lampy/pokoju. Dodaj urządzenie albo alias w Smart Home."
+            else:
+                return None
+        return with_action_feedback(
+            ActionResult(
+                action_id=item.id,
+                tool_name=item.action.tool_name or "smart_home",
+                status=ActionStatus.NOT_CONFIGURED,
+                message=message,
+                data={"target": item.action.target},
+                verification={"verified": False, "executed": False},
+            )
+        )
+
+    def _app_launch_message(self, items: list[QueueItem]) -> str:
+        verified: list[str] = []
+        unverified: list[str] = []
+        failures: list[str] = []
+        for item in items:
+            result = item.result or {}
+            target = str(item.action.target or result.get("data", {}).get("display_name") or "aplikacji")
+            if result.get("status") == ActionStatus.SUCCESS.value:
+                if bool(result.get("verification", {}).get("verified")):
+                    verified.append(target)
+                else:
+                    unverified.append(target)
+            else:
+                failures.append(f"Nie udało się uruchomić {target}. Powód: {result.get('message', 'nieznany błąd')}")
+        messages: list[str] = []
+        if verified:
+            messages.append(f"Otworzyłem {self._join_targets(verified)}.")
+        if unverified:
+            messages.append(
+                f"Wysłałem polecenie otwarcia {self._join_targets(unverified)}, ale nie mogę potwierdzić wyniku."
+            )
+        messages.extend(failures)
+        return " ".join(messages) or "Nie wykonano żadnego polecenia otwarcia."
+
+    def _smart_home_message(self, results: list[dict[str, Any]]) -> str:
+        result = results[-1]
+        if result.get("status") != ActionStatus.SUCCESS.value:
+            return str(result.get("message", "Akcja Smart Home nie została wykonana."))
+        if bool(result.get("verification", {}).get("verified")):
+            return "Zgaszone." if result.get("tool_name") == "smart_home.turn_off_light" else str(result.get("message", ""))
+        return str(result.get("message", "Home Assistant przyjął polecenie, ale wyniku nie potwierdzono."))
+
+    def _join_targets(self, targets: list[str]) -> str:
+        if len(targets) <= 1:
+            return targets[0] if targets else ""
+        return ", ".join(targets[:-1]) + f" i {targets[-1]}"

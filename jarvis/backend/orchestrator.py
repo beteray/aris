@@ -10,6 +10,7 @@ from jarvis.ai.command_classifier import CommandClassifier
 from jarvis.ai.embedding_client import EmbeddingClient
 from jarvis.ai.model_registry import ModelRegistry
 from jarvis.ai.model_router import ModelRouter
+from jarvis.ai.model_runtime import ModelRuntimeService
 from jarvis.ai.natural_command_understanding import NaturalCommandUnderstanding
 from jarvis.ai.ollama_client import OllamaClient
 from jarvis.ai.vision_smoke import VisionSmokeClient
@@ -135,6 +136,7 @@ class JarvisRuntime:
     embedding_client: EmbeddingClient
     vision_smoke: VisionSmokeClient
     ai_workflows: AIWorkflowStatus
+    model_runtime: ModelRuntimeService
     web_search: WebSearchProvider
     voice_input: VoiceInputInterface
     voice_output: VoiceOutputInterface
@@ -158,6 +160,26 @@ class JarvisRuntime:
             return self.broker.execute("system.status", original_command=text).to_dict()
         if text == "/notes":
             return self.broker.execute("notes.list", original_command=text).to_dict()
+        parsed = self.ncu.parse(text)
+        if parsed.actions or parsed.clarification_needed or parsed.goal == "emergency_stop":
+            result = self.handle_natural_command(text)
+            result["routed_by"] = "deterministic_ncu"
+            result["llm_called"] = False
+            return result
+        if self._looks_action_like(text):
+            result = {
+                "status": "NO_ACTION",
+                "message": (
+                    "Rozpoznaję to jako polecenie, ale nie znalazłem bezpiecznego, "
+                    "skonfigurowanego narzędzia. Niczego nie wykonałem."
+                ),
+                "data": {"executed": False, "fake_success_guard": True},
+                "parsed": parsed.to_dict(),
+                "routed_by": "action_guard",
+                "llm_called": False,
+            }
+            self.logger.action({"event": "action_guard", "command": text, "result": result})
+            return result
         route = self.model_router.route("chat")
         if route.selected_model is None:
             return {
@@ -292,7 +314,7 @@ class JarvisRuntime:
                     "system.status",
                     original_command=f"fast path {message}",
                 ).to_dict()
-                self._fast_status_cached_at = now
+                self._fast_status_cached_at = time.monotonic()
             response = dict(self._fast_status_cache or {})
             response.setdefault("data", {})["cached"] = cached
             response["data"]["kind"] = "status"
@@ -434,7 +456,7 @@ class JarvisRuntime:
         text = unicodedata.normalize("NFKD", value.lower())
         text = "".join(char for char in text if not unicodedata.combining(char))
         text = text.replace("ł", "l")
-        return " ".join(text.split())
+        return " ".join(text.replace("ł", "l").split())
 
     def _strip_fast_wake_prefix(self, value: str) -> str:
         result = value
@@ -442,6 +464,29 @@ class JarvisRuntime:
             if result.startswith(prefix):
                 return result[len(prefix) :].strip()
         return result
+
+    def _looks_action_like(self, value: str) -> bool:
+        normalized = self._normalize_command_text(value)
+        first = normalized.split(" ", 1)[0] if normalized else ""
+        return first in {
+            "anuluj",
+            "dodaj",
+            "napraw",
+            "odpal",
+            "otworz",
+            "pokaz",
+            "przelacz",
+            "skonfiguruj",
+            "sprawdz",
+            "uruchom",
+            "ustaw",
+            "wlacz",
+            "wylacz",
+            "wyslij",
+            "zapisz",
+            "zgas",
+            "zamknij",
+        }
 
     def _update_context_from_queue_result(self, result: dict[str, Any]) -> None:
         items = result.get("items", [])
@@ -593,6 +638,8 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
     )
 
     ollama = OllamaClient(config, logger=logger)
+    model_runtime = ModelRuntimeService(config=config, ollama=ollama, logger=logger)
+    context.model_runtime = model_runtime
     model_registry = ModelRegistry(config=config, ollama=ollama)
     model_router = ModelRouter(model_registry)
     command_classifier = CommandClassifier(router=model_router, ollama=ollama)
@@ -681,6 +728,7 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
         embedding_client=embedding_client,
         vision_smoke=vision_smoke,
         ai_workflows=ai_workflows,
+        model_runtime=model_runtime,
         web_search=web_search,
         voice_input=voice_input,
         voice_output=voice_output,

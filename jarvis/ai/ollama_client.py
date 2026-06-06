@@ -291,6 +291,20 @@ class OllamaClient:
             "working": result.status == FeatureStatus.WORKING,
         }
 
+    def warm_model(self, model: str, keep_alive: str = "10m") -> dict[str, Any]:
+        selected = model.strip()
+        if not selected:
+            return {"working": False, "status": FeatureStatus.NOT_CONFIGURED.value, "message": "Model is empty."}
+        try:
+            self._request_json(
+                "POST",
+                "/api/generate",
+                {"model": selected, "prompt": "", "stream": False, "keep_alive": keep_alive},
+            )
+        except RuntimeError as exc:
+            return {"working": False, "status": FeatureStatus.ERROR.value, "model": selected, "message": str(exc)}
+        return {"working": True, "status": FeatureStatus.WORKING.value, "model": selected, "keep_alive": keep_alive}
+
     def get_model_status(self) -> dict[str, Any]:
         names = self.get_available_model_names()
         running = bool(names) or self.is_running()

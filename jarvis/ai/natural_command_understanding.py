@@ -20,6 +20,7 @@ def _clean(value: str) -> str:
 def _normalize(value: str) -> str:
     text = unicodedata.normalize("NFKD", value.lower())
     text = "".join(char for char in text if not unicodedata.combining(char))
+    text = text.replace("ł", "l").replace("Ł", "l")
     replacements = {
         "ł": "l",
         "Ł": "l",
@@ -436,6 +437,15 @@ class NaturalCommandUnderstanding:
                 RiskLevel.READ_ONLY,
                 "setup.status",
                 {},
+            )
+
+        if normalized in {"sprawdz gpu ai", "status gpu ai", "gpu ai status"}:
+            return self._action(
+                "system_status",
+                "GPU AI",
+                RiskLevel.READ_ONLY,
+                "system.status",
+                {"section": "ai_gpu"},
             )
 
         if normalized in {"brain dashboard", "panel mozgu", "status mozgu"}:

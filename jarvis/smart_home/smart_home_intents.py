@@ -8,7 +8,8 @@ from typing import Any
 
 def _normalize(value: str) -> str:
     text = unicodedata.normalize("NFKD", value.casefold())
-    return " ".join("".join(char for char in text if not unicodedata.combining(char)).split())
+    text = "".join(char for char in text if not unicodedata.combining(char))
+    return " ".join(text.replace("ł", "l").split())
 
 
 @dataclass(frozen=True)
