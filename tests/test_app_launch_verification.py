@@ -21,5 +21,5 @@ def test_application_connector_reports_real_launch_verification(tmp_path: Path) 
     result = connector.launch(["-c", "import time; time.sleep(0.5)"])
 
     assert result["verified"] is True
-    assert result["verification_method"] in {"configured_process_detected", "launched_process_running"}
+    assert result["verification_method"] in {"configured_process_detected", "launched_executable_running"}
     assert result["verification_note"]

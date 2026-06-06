@@ -28,6 +28,8 @@ from jarvis.backend.action_firewall import ActionFirewall
 from jarvis.backend.action_queue import ActionQueue
 from jarvis.backend.aliases import AliasStore
 from jarvis.backend.app_connector_builder import AppConnectorBuilder
+from jarvis.backend.app_discovery import AppDiscovery, AppRegistry
+from jarvis.backend.app_learning import AppLearning
 from jarvis.backend.autopilot import AutopilotService
 from jarvis.backend.config import JarvisConfig, load_config
 from jarvis.backend.connector_registry import ConnectorRegistry
@@ -106,6 +108,8 @@ class JarvisRuntime:
     aliases: AliasStore
     macros: MacroStore
     connector_builder: AppConnectorBuilder
+    app_discovery: AppDiscovery
+    app_learning: AppLearning
     file_manager: SafeFileManager
     android_bridge: AndroidBridge
     mode_planner: ModePlanner
@@ -150,6 +154,7 @@ class JarvisRuntime:
         return {"mode": self.broker.state.mode.value}
 
     def handle_chat(self, message: str) -> dict[str, Any]:
+        started = time.perf_counter()
         text = message.strip()
         if not text:
             return {"status": "ERROR", "message": "Message cannot be empty.", "data": {}}
@@ -165,6 +170,7 @@ class JarvisRuntime:
             result = self.handle_natural_command(text)
             result["routed_by"] = "deterministic_ncu"
             result["llm_called"] = False
+            result.setdefault("performance", {})["total_ms"] = round((time.perf_counter() - started) * 1000, 3)
             return result
         if self._looks_action_like(text):
             result = {
@@ -179,6 +185,7 @@ class JarvisRuntime:
                 "llm_called": False,
             }
             self.logger.action({"event": "action_guard", "command": text, "result": result})
+            result["performance"] = {"total_ms": round((time.perf_counter() - started) * 1000, 3), "llm_ms": 0.0}
             return result
         route = self.model_router.route("chat")
         if route.selected_model is None:
@@ -187,6 +194,7 @@ class JarvisRuntime:
                 "message": route.message,
                 "data": {"route": route.to_dict(), "ollama": self.model_registry.get_status()},
             }
+        llm_started = time.perf_counter()
         response = self.ollama.generate(
             text,
             model=route.selected_model,
@@ -196,10 +204,16 @@ class JarvisRuntime:
             ),
             stream=False,
         )
-        self.logger.action({"event": "chat", "message": text, "result": response.to_dict()})
+        payload = response.to_dict()
+        payload["performance"] = {
+            "fast_path_hit": False,
+            "llm_ms": round((time.perf_counter() - llm_started) * 1000, 3),
+            "total_ms": round((time.perf_counter() - started) * 1000, 3),
+        }
+        self.logger.action({"event": "chat", "message": text, "result": payload})
         if response.message:
             self.context_stack.set("last_assistant_answer", response.message, source="chat")
-        return response.to_dict()
+        return payload
 
     def ai_chat(self, message: str) -> dict[str, Any]:
         text = message.strip()
@@ -257,6 +271,7 @@ class JarvisRuntime:
         return parsed.to_dict()
 
     def handle_natural_command(self, message: str, simulate: bool = False) -> dict[str, Any]:
+        started = time.perf_counter()
         if not simulate:
             fast = self.handle_fast_path(message, source="natural_command")
             if fast is not None:
@@ -265,7 +280,9 @@ class JarvisRuntime:
         if preview_command is not None:
             return self.preview_natural_command(preview_command)
 
+        ncu_started = time.perf_counter()
         parsed = self.ncu.parse(message)
+        ncu_ms = round((time.perf_counter() - ncu_started) * 1000, 3)
         self.context_stack.set("last_user_command", message, source="command")
         self.context_stack.set("last_ncu", parsed.to_dict(), source="command")
         self._store_pending_context_choice(message, parsed.to_dict(), simulate=simulate, preview=False)
@@ -287,7 +304,16 @@ class JarvisRuntime:
                 "items": [],
                 "pending_confirmation": None,
             }
+        tool_started = time.perf_counter()
         result = self.action_queue.run_parsed_command(parsed, simulate=simulate)
+        result["performance"] = {
+            "fast_path_hit": False,
+            "ncu_ms": ncu_ms,
+            "llm_ms": 0.0,
+            "tool_ms": round((time.perf_counter() - tool_started) * 1000, 3),
+            "total_ms": round((time.perf_counter() - started) * 1000, 3),
+        }
+        self.logger.action({"event": "command_timing", "command": message, **result["performance"]})
         self._update_context_from_queue_result(result)
         return result
 
@@ -300,6 +326,8 @@ class JarvisRuntime:
             response = {"status": "SUCCESS", "message": "Witam. Jarvis jest gotowy.", "data": {"kind": "greeting"}}
         elif normalized in {"dzieki", "dziekuje", "thanks", "thank you"}:
             response = {"status": "SUCCESS", "message": "Nie ma sprawy.", "data": {"kind": "thanks"}}
+        elif normalized in {"ok", "okej", "okay"}:
+            response = {"status": "SUCCESS", "message": "Jasne.", "data": {"kind": "acknowledgement"}}
         elif normalized in {"stop", "zatrzymaj"}:
             response = self.broker.trigger_emergency_stop(source=f"fast_path:{source}").to_dict()
             response.setdefault("data", {})["kind"] = "emergency_stop"
@@ -535,6 +563,9 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
     aliases = AliasStore(config.data_dir / "aliases.json", logger=logger)
     macros = MacroStore(config.data_dir / "macros.json", logger=logger)
     connector_builder = AppConnectorBuilder(config.data_dir / "custom_connectors.json", logger=logger)
+    app_registry = AppRegistry(config.data_dir / "app_registry.json", config.data_dir / "app_aliases.json", logger=logger)
+    app_discovery = AppDiscovery(app_registry, logger=logger)
+    app_learning = AppLearning(app_registry)
     file_manager = SafeFileManager(config=config, logger=logger)
     android_bridge = AndroidBridge(config=config, logger=logger)
     mode_planner = ModePlanner()
@@ -569,8 +600,11 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
     connectors.register(AndroidAdbConnector(adb_bridge))
     scrcpy_launcher = ScrcpyLauncher(config, adb_bridge=adb_bridge)
     connectors.register(AndroidScrcpyConnector(scrcpy_launcher))
+    windows_connector = connectors.get("windows")
+    if isinstance(windows_connector, WindowsConnector):
+        windows_connector.bind_app_discovery(app_discovery)
     today_center = TodayCenter(config=config, memory=memory, connectors=connectors, android_bridge=android_bridge)
-    setup_assistant = SetupAssistant(config=config, connectors=connectors)
+    setup_assistant = SetupAssistant(config=config, connectors=connectors, app_discovery=app_discovery)
 
     plugins = PluginManager(config.root_dir / "jarvis" / "plugins", state_path=config.data_dir / "plugins.json", logger=logger)
     plugins.load()
@@ -587,6 +621,8 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
         aliases=aliases,
         macros=macros,
         connector_builder=connector_builder,
+        app_discovery=app_discovery,
+        app_learning=app_learning,
         file_manager=file_manager,
         android_bridge=android_bridge,
         mode_planner=mode_planner,
@@ -662,6 +698,7 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
         aliases=aliases,
         macros=macros,
         connector_builder=connector_builder,
+        app_discovery=app_discovery,
         file_manager=file_manager,
         android_bridge=android_bridge,
         mode_planner=mode_planner,
@@ -698,6 +735,8 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
         aliases=aliases,
         macros=macros,
         connector_builder=connector_builder,
+        app_discovery=app_discovery,
+        app_learning=app_learning,
         file_manager=file_manager,
         android_bridge=android_bridge,
         mode_planner=mode_planner,

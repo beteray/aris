@@ -49,7 +49,16 @@ from jarvis.tools.app_connectors import (
     connector_builder_teach_macro_tool,
     vscode_open_path_tool,
 )
-from jarvis.tools.app_control import launch_app_tool
+from jarvis.tools.app_control import (
+    app_alias_add_tool,
+    app_discovery_details_tool,
+    app_discovery_list_tool,
+    app_discovery_scan_tool,
+    app_learn_active_tool,
+    app_learn_path_tool,
+    app_registry_remove_tool,
+    launch_app_tool,
+)
 from jarvis.tools.backup import backup_create_tool, backup_restore_tool
 from jarvis.tools.browser_control import open_url_tool
 from jarvis.tools.browser_research import (
@@ -377,6 +386,39 @@ def register_phase3_tools(registry: ToolRegistry) -> None:
 
 
 def register_phase4_tools(registry: ToolRegistry) -> None:
+    for name, description, handler in [
+        ("app.discovery.scan", "Scan safe Windows application sources without launching apps.", app_discovery_scan_tool),
+        ("app.discovery.list", "List universal application registry entries.", app_discovery_list_tool),
+        ("app.discovery.details", "Read details for matching application registry entries.", app_discovery_details_tool),
+    ]:
+        registry.register(
+            ToolSpec(name=name, description=description, risk=RiskLevel.READ_ONLY, required_mode=PermissionMode.SAFE, handler=handler)
+        )
+    registry.register(
+        ToolSpec(
+            name="app.learn.active",
+            description="Learn the currently active application without launching it.",
+            risk=RiskLevel.LOW_RISK,
+            required_mode=PermissionMode.ASSIST,
+            handler=app_learn_active_tool,
+        )
+    )
+    registry.register(
+        ToolSpec(
+            name="app.learn.path",
+            description="Teach a user-selected application path after visible confirmation.",
+            risk=RiskLevel.MEDIUM_RISK,
+            required_mode=PermissionMode.CONTROL,
+            handler=app_learn_path_tool,
+        )
+    )
+    for name, description, handler in [
+        ("app.alias.add", "Add an approved alias to an application registry entry.", app_alias_add_tool),
+        ("app.registry.remove", "Remove an application registry entry.", app_registry_remove_tool),
+    ]:
+        registry.register(
+            ToolSpec(name=name, description=description, risk=RiskLevel.LOW_RISK, required_mode=PermissionMode.ASSIST, handler=handler)
+        )
     registry.register(
         ToolSpec(
             name="app_connector.list",

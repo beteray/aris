@@ -24,6 +24,10 @@ class WindowsConnector(BaseConnector):
 
     def __init__(self, config: JarvisConfig) -> None:
         self.config = config
+        self.app_discovery: Any | None = None
+
+    def bind_app_discovery(self, app_discovery: Any) -> None:
+        self.app_discovery = app_discovery
 
     def health_check(self) -> HealthCheck:
         return HealthCheck(
@@ -34,6 +38,16 @@ class WindowsConnector(BaseConnector):
         )
 
     def launch_app(self, app_name: str) -> dict[str, Any]:
+        if self.app_discovery is not None:
+            universal = self.app_discovery.launch(app_name)
+            if universal.get("status") in {"VERIFIED", "LAUNCHED_UNVERIFIED"}:
+                return {
+                    "target": app_name,
+                    "method": "universal_app_discovery",
+                    "verified": bool(universal.get("verified")),
+                    "verification_note": universal.get("message"),
+                    "universal_result": universal,
+                }
         target = self.config.get_app_target(app_name)
         if not target:
             raise ValueError("App name cannot be empty.")
@@ -45,8 +59,8 @@ class WindowsConnector(BaseConnector):
             return {
                 "target": str(target_path),
                 "method": "os.startfile",
-                "verified": True,
-                "verification_note": "Windows accepted the launch request for an existing path.",
+                "verified": False,
+                "verification_note": "Windows accepted the launch request, but no process or window was verified.",
             }
 
         command = expanded.strip()

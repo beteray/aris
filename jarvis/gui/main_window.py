@@ -35,8 +35,9 @@ class MainWindow(QMainWindow):
     def __init__(self, runtime: JarvisRuntime) -> None:
         super().__init__()
         self.runtime = runtime
-        self.setWindowTitle("Jarvis Core Layer")
-        self.resize(1080, 720)
+        self.setWindowTitle("Jarvis Useful Release v0.1")
+        self.resize(900, 640)
+        self.advanced_visible = False
 
         self.mode_combo = QComboBox()
         self.mode_combo.addItems(["SAFE", "ASSIST", "CONTROL", "ADMIN"])
@@ -63,6 +64,7 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self._build_logs_tab(), "Logs")
         self.health_screen = HealthScreen(self.runtime)
         self.tabs.addTab(self.health_screen, "Health")
+        self.set_advanced_visible(False)
 
         root = QWidget()
         root_layout = QVBoxLayout(root)
@@ -76,6 +78,7 @@ class MainWindow(QMainWindow):
         self.addAction(palette_action)
 
         self.refresh_status_labels()
+        self.statusBar().showMessage("Jarvis gotowy")
         self.setStyleSheet(self._dark_stylesheet())
 
     def _build_top_bar(self) -> QHBoxLayout:
@@ -90,9 +93,9 @@ class MainWindow(QMainWindow):
         stop_button = QPushButton("Emergency Stop")
         stop_button.clicked.connect(self.emergency_stop)
         layout.addWidget(stop_button)
-        palette_button = QPushButton("Command Palette")
-        palette_button.clicked.connect(self.open_command_palette)
-        layout.addWidget(palette_button)
+        self.advanced_button = QPushButton("Advanced")
+        self.advanced_button.clicked.connect(self.toggle_advanced)
+        layout.addWidget(self.advanced_button)
         layout.addWidget(self.emergency_label)
         return layout
 
@@ -106,12 +109,35 @@ class MainWindow(QMainWindow):
         self.chat_input.returnPressed.connect(self.send_chat)
         send_button = QPushButton("Send")
         send_button.clicked.connect(self.send_chat)
+        mic_button = QPushButton("Mic")
+        mic_button.setToolTip("Push to talk status")
+        mic_button.clicked.connect(self.show_voice_status)
         row = QHBoxLayout()
         row.addWidget(self.chat_input)
+        row.addWidget(mic_button)
         row.addWidget(send_button)
         layout.addWidget(self.chat_log)
         layout.addLayout(row)
         return tab
+
+    def set_advanced_visible(self, visible: bool) -> None:
+        self.advanced_visible = visible
+        for index in range(1, self.tabs.count()):
+            self.tabs.setTabVisible(index, visible)
+        if visible and hasattr(self, "advanced_button"):
+            self.advanced_button.setText("Simple")
+        elif hasattr(self, "advanced_button"):
+            self.advanced_button.setText("Advanced")
+
+    def toggle_advanced(self) -> None:
+        self.set_advanced_visible(not self.advanced_visible)
+
+    def show_voice_status(self) -> None:
+        result = self.runtime.broker.execute("voice.status", original_command="gui voice status").to_dict()
+        status = result.get("data", {}).get("stt", {}).get("status") or result.get("status")
+        message = result.get("message", "Voice status unavailable.")
+        self.chat_log.append(f"Jarvis: Głos: {status}. {message}")
+        self.record_action_status(result)
 
     def _build_commands_tab(self) -> QWidget:
         tab = QWidget()
@@ -450,6 +476,8 @@ class MainWindow(QMainWindow):
         self.chat_log.append(f"You: {text}")
         result = self.runtime.handle_chat(text)
         self.chat_log.append(f"Jarvis: {result.get('message', result.get('status'))}")
+        self.record_action_status(result)
+        self.statusBar().showMessage(str(result.get("message", result.get("status", "")))[:160])
         self.refresh_status_labels()
         self.refresh_logs()
 

@@ -303,7 +303,10 @@ class ActionQueue:
                 else:
                     unverified.append(target)
             else:
-                failures.append(f"Nie udało się uruchomić {target}. Powód: {result.get('message', 'nieznany błąd')}")
+                if result.get("status") == ActionStatus.NOT_CONFIGURED.value and result.get("data", {}).get("status") == "NOT_FOUND":
+                    failures.append(str(result.get("message", f"Nie znalazłem aplikacji {target}.")))
+                else:
+                    failures.append(f"Nie udało się uruchomić {target}. Powód: {result.get('message', 'nieznany błąd')}")
         messages: list[str] = []
         if verified:
             messages.append(f"Otworzyłem {self._join_targets(verified)}.")

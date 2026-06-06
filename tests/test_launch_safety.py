@@ -52,12 +52,13 @@ def test_script_launch_requires_typed_confirmation(tmp_path: Path) -> None:
     assert result.data["launch_safety"] == LaunchSafetyClass.SCRIPT_OR_INSTALLER.value
 
 
-def test_unknown_non_executable_launch_target_is_blocked(tmp_path: Path) -> None:
+def test_unknown_non_executable_launch_target_offers_learning(tmp_path: Path) -> None:
     runtime = create_runtime(tmp_path)
     runtime.set_mode("ASSIST")
     result = runtime.broker.execute("app.launch", args={"app": "definitely-not-a-known-app"})
-    assert result.status == ActionStatus.BLOCKED
-    assert result.data["launch_safety"] == LaunchSafetyClass.UNKNOWN_EXE.value
+    assert result.status == ActionStatus.NOT_CONFIGURED
+    assert "naucz" in result.message
+    assert result.data["status"] == "NOT_FOUND"
 
 
 def test_suspicious_launch_target_is_blocked() -> None:

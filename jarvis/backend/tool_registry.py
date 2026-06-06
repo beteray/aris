@@ -21,6 +21,8 @@ class ToolContext:
     macros: Any | None = None
     undo_manager: Any | None = None
     connector_builder: Any | None = None
+    app_discovery: Any | None = None
+    app_learning: Any | None = None
     file_manager: Any | None = None
     android_bridge: Any | None = None
     mode_planner: Any | None = None

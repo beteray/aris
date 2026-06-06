@@ -93,6 +93,7 @@ def get_runtime() -> JarvisRuntime:
     if _runtime is None:
         _runtime = create_runtime()
         _runtime.model_runtime.start_background()
+        _runtime.app_discovery.start_background()
     return _runtime
 
 

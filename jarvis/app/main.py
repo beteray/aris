@@ -21,6 +21,7 @@ def main() -> int:
 
     runtime = create_runtime()
     runtime.model_runtime.start_background()
+    runtime.app_discovery.start_background()
     window = MainWindow(runtime)
     tray = TrayAgent(runtime, window, window.open_command_palette)
     window.tray_agent = tray

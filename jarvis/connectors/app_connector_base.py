@@ -178,8 +178,9 @@ class ApplicationConnector(BaseConnector):
         time.sleep(0.25)
         still_running = process.poll() is None
         running_after = self.running_processes()
-        verified = bool(running_after) or still_running
-        verification_method = "configured_process_detected" if running_after else "launched_process_running" if still_running else "unverified"
+        launched_executable_verified = still_running and Path(target).suffix.casefold() == ".exe"
+        verified = bool(running_after) or launched_executable_verified
+        verification_method = "configured_process_detected" if running_after else "launched_executable_running" if launched_executable_verified else "unverified"
         return {
             "connector_id": self.connector_id,
             "display_name": self.display_name,
@@ -193,8 +194,8 @@ class ApplicationConnector(BaseConnector):
             "verification_note": (
                 "Configured application process was detected after launch."
                 if running_after
-                else "Launched process is running after launch."
-                if still_running
+                else "Launched executable process is running after launch."
+                if launched_executable_verified
                 else "Process exited immediately and no configured application process was detected."
             ),
         }

@@ -34,9 +34,10 @@ class SetupAssistant:
         "scrcpy": ["scrcpy"],
     }
 
-    def __init__(self, config: JarvisConfig, connectors: ConnectorRegistry) -> None:
+    def __init__(self, config: JarvisConfig, connectors: ConnectorRegistry, app_discovery: Any | None = None) -> None:
         self.config = config
         self.connectors = connectors
+        self.app_discovery = app_discovery
 
     def status(self) -> dict[str, Any]:
         components: dict[str, Any] = {}
@@ -94,6 +95,7 @@ class SetupAssistant:
         components["smart_home"] = self._connector_component("home_assistant")
         components["android_bridge"] = self._android_component(connector_checks)
         components["app_connectors"] = self._app_connectors_component(connector_checks)
+        components["app_discovery"] = self._app_discovery_component()
         missing = sorted(name for name, item in components.items() if item.get("status") == FeatureStatus.NOT_CONFIGURED.value)
         recommendations = self._recommendations(components)
         return {
@@ -267,6 +269,21 @@ class SetupAssistant:
             "usable": [item["name"] for item in usable],
             "connectors": apps,
             "message": f"{len(usable)} app connector(s) detected as launchable/running." if usable else "No optional app connector is currently usable.",
+        }
+
+    def _app_discovery_component(self) -> dict[str, Any]:
+        if self.app_discovery is None:
+            return {"status": FeatureStatus.NOT_CONFIGURED.value, "message": "Universal app discovery is unavailable."}
+        apps = self.app_discovery.list_apps()
+        return {
+            "status": FeatureStatus.WORKING.value,
+            "discovered_count": len(apps),
+            "learned_count": sum(1 for app in apps if app.source == "taught"),
+            "broken_count": sum(1 for app in apps if app.status == "BROKEN"),
+            "needs_verification_count": sum(1 for app in apps if app.status in {"UNKNOWN", "PARTIAL"}),
+            "gui_status": FeatureStatus.PARTIAL.value,
+            "management_cli": "tools/manage_apps.py",
+            "message": f"{len(apps)} apps indexed; {sum(1 for app in apps if app.source == 'taught')} learned.",
         }
 
     def _recommendations(self, components: dict[str, Any]) -> list[dict[str, Any]]:

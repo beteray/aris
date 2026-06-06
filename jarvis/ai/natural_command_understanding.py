@@ -335,6 +335,13 @@ class NaturalCommandUnderstanding:
         chain_content: str | None = None
         for segment in segments:
             action = self._parse_segment(segment, macro_expansion=macro_expansion, chain_content=chain_content)
+            if (
+                action is None
+                and actions
+                and actions[-1].intent in {"open_app", "launch_app_connector"}
+                and segment
+            ):
+                action = self._parse_segment(f"odpal {segment}", macro_expansion=macro_expansion, chain_content=chain_content)
             if action is None:
                 continue
             if exceptions:
@@ -411,6 +418,44 @@ class NaturalCommandUnderstanding:
                 {},
             )
 
+        if normalized in {"sprawdz aplikacje", "pokaz aplikacje", "lista aplikacji", "list apps"}:
+            return self._action("app_discovery_list", "applications", RiskLevel.READ_ONLY, "app.discovery.list", {})
+
+        if normalized in {"przeskanuj aplikacje", "skanuj aplikacje", "rescan apps", "scan apps"}:
+            return self._action("app_discovery_scan", "applications", RiskLevel.READ_ONLY, "app.discovery.scan", {})
+
+        if normalized in {"naucz sie tej aplikacji", "zapamietaj te aplikacje", "dodaj aplikacje", "learn this app"}:
+            return self._action("app_learn_active", "active_window", RiskLevel.LOW_RISK, "app.learn.active", {})
+
+        teach_active = re.match(
+            r"^(?:zapamietaj te aplikacje jako|to jest|naucz sie tej aplikacji jako)\s+(?P<name>.+)$",
+            normalized,
+            flags=re.IGNORECASE,
+        )
+        if teach_active:
+            name = _clean(teach_active.group("name"))
+            return self._action("app_learn_active", name, RiskLevel.LOW_RISK, "app.learn.active", {"name": name})
+
+        teach_phrase = re.match(
+            r"^jak mowie (?P<name>.+?),?\s+odpal te aplikacje$",
+            normalized,
+            flags=re.IGNORECASE,
+        )
+        if teach_phrase:
+            name = _clean(teach_phrase.group("name"))
+            return self._action(
+                "app_learn_active",
+                name,
+                RiskLevel.LOW_RISK,
+                "app.learn.active",
+                {"name": name, "aliases": [name]},
+            )
+
+        configure_app = re.match(r"^(?:skonfiguruj aplikacje|configure app)\s+(?P<name>.+)$", normalized, flags=re.IGNORECASE)
+        if configure_app:
+            name = _clean(configure_app.group("name"))
+            return self._action("app_discovery_details", name, RiskLevel.READ_ONLY, "app.discovery.details", {"app": name})
+
         setup_categories = {
             "skonfiguruj glos": "voice",
             "configure voice": "voice",
@@ -437,6 +482,24 @@ class NaturalCommandUnderstanding:
                 RiskLevel.READ_ONLY,
                 "setup.status",
                 {},
+            )
+
+        if normalized in {"sprawdz co nie dziala", "co nie dziala", "check what is broken"}:
+            return self._action("self_repair_plan", "Jarvis setup", RiskLevel.READ_ONLY, "self_repair.plan", {})
+
+        if normalized in {"sprawdz system", "sprawdz komputer", "system check"}:
+            return self._action("system_status", "system", RiskLevel.READ_ONLY, "system.status", {})
+
+        if normalized in {"pokaz plan", "co dalej", "show plan"}:
+            return self._action("today_next_step", "today", RiskLevel.READ_ONLY, "today.next_step", {})
+
+        if normalized in {"co dzisiaj nowego", "co nowego dzisiaj", "today news"}:
+            return self._action(
+                "web_search",
+                "co dzisiaj nowego",
+                RiskLevel.READ_ONLY,
+                "browser.search",
+                {"query": "co dzisiaj nowego", "limit": 5},
             )
 
         if normalized in {"sprawdz gpu ai", "status gpu ai", "gpu ai status"}:

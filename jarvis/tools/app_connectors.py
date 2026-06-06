@@ -50,6 +50,10 @@ def app_connector_launch_tool(args: dict[str, Any], context: ToolContext) -> Too
         return ToolExecution.error("Missing required argument: connector_id")
     connector = _get_app_connector(context, connector_id)
     if connector is None:
+        if context.app_discovery is not None:
+            result = context.app_discovery.launch(connector_id)
+            if result.get("status") in {"VERIFIED", "LAUNCHED_UNVERIFIED"}:
+                return ToolExecution.success(str(result["message"]), data=result, verification={"verified": bool(result.get("verified")), "universal_app_discovery": True})
         return ToolExecution.not_configured(f"Launchable application connector is not available: {connector_id}")
     extra_args = args.get("extra_args", [])
     if not isinstance(extra_args, list):
@@ -57,6 +61,10 @@ def app_connector_launch_tool(args: dict[str, Any], context: ToolContext) -> Too
     try:
         result = connector.launch(extra_args=[str(item) for item in extra_args])
     except RuntimeError as exc:
+        if context.app_discovery is not None:
+            result = context.app_discovery.launch(connector.display_name)
+            if result.get("status") in {"VERIFIED", "LAUNCHED_UNVERIFIED"}:
+                return ToolExecution.success(str(result["message"]), data=result, verification={"verified": bool(result.get("verified")), "universal_app_discovery": True})
         return ToolExecution.not_configured(
             str(exc),
             data={"connector_id": connector_id, "metadata": connector.metadata()},

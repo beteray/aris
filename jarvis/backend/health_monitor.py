@@ -56,6 +56,7 @@ class HealthMonitor:
         aliases: AliasStore,
         macros: MacroStore,
         connector_builder: AppConnectorBuilder,
+        app_discovery: Any,
         file_manager: Any,
         android_bridge: Any,
         mode_planner: Any,
@@ -90,6 +91,7 @@ class HealthMonitor:
         self.aliases = aliases
         self.macros = macros
         self.connector_builder = connector_builder
+        self.app_discovery = app_discovery
         self.file_manager = file_manager
         self.android_bridge = android_bridge
         self.mode_planner = mode_planner
@@ -160,6 +162,8 @@ class HealthMonitor:
         checks.append(self.aliases.health_check())
         checks.append(self.macros.health_check())
         checks.append(self.connector_builder.health_check())
+        if self.app_discovery is not None:
+            checks.append(self.app_discovery.health_check())
         if self.file_manager is not None:
             checks.append(self.file_manager.health_check())
         if self.android_bridge is not None:
