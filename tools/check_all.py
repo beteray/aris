@@ -33,6 +33,7 @@ def main() -> int:
         ("check_runtime_truthfulness", [str(python), "tools/check_runtime_truthfulness.py"]),
         ("check_app_discovery", [str(python), "tools/check_app_discovery.py"]),
         ("check_release", [str(python), "tools/check_release.py"]),
+        ("check_web_search", [str(python), "tools/check_web_search.py"]),
         ("check_runtime_smoke", [str(python), "tools/check_runtime_smoke.py"]),
         ("audit_project", [str(python), "tools/audit_project.py"]),
         ("pip check", [str(python), "-m", "pip", "check"]),

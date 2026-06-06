@@ -8,6 +8,8 @@ from typing import Any
 from jarvis.backend.action_types import ToolExecution
 from jarvis.backend.tool_registry import ToolContext
 from jarvis.internet.web_search import WebSearchProvider
+from jarvis.internet.page_reader import read_public_page
+from jarvis.internet.web_search import WebSearchError, WebSearchNotConfigured
 
 
 class _TextExtractor(HTMLParser):
@@ -74,9 +76,9 @@ def browser_search_tool(args: dict[str, Any], context: ToolContext) -> ToolExecu
     provider = WebSearchProvider(context.config)
     try:
         results = provider.search(query, limit=int(args.get("limit", 5)))
-    except RuntimeError as exc:
+    except WebSearchNotConfigured as exc:
         return ToolExecution.not_configured(str(exc), data={"provider": "searxng"})
-    except Exception as exc:
+    except (WebSearchError, Exception) as exc:
         return ToolExecution.error(str(exc), data={"provider": "searxng"})
     return ToolExecution.success(
         "Browser search completed through configured SearXNG.",
@@ -90,19 +92,15 @@ def browser_page_read_tool(args: dict[str, Any], context: ToolContext) -> ToolEx
     if not url:
         return ToolExecution.error("Missing required argument: url")
     try:
-        html, content_type = _fetch_url(url)
+        page = read_public_page(url, max_chars=int(args.get("max_chars", 4000)))
     except ValueError as exc:
         return ToolExecution.error(str(exc))
     except Exception as exc:
         return ToolExecution.error(f"Could not read page: {exc}")
-    parser = _TextExtractor()
-    parser.feed(html)
-    max_chars = int(args.get("max_chars", 4000))
-    text = parser.text(max_chars=max_chars)
     return ToolExecution.success(
         "Page read completed.",
-        data={"url": url, "content_type": content_type, "text": text, "truncated": len(text) >= max_chars},
-        verification={"verified": True, "text_chars": len(text)},
+        data={"url": url, "content_type": page.content_type, "text": page.text, "truncated": page.partial},
+        verification={"verified": True, "text_chars": len(page.text)},
     )
 
 
@@ -133,9 +131,9 @@ def browser_research_tool(args: dict[str, Any], context: ToolContext) -> ToolExe
     provider = WebSearchProvider(context.config)
     try:
         results = provider.search(query, limit=int(args.get("limit", 5)))
-    except RuntimeError as exc:
+    except WebSearchNotConfigured as exc:
         return ToolExecution.not_configured(str(exc), data={"provider": "searxng"})
-    except Exception as exc:
+    except (WebSearchError, Exception) as exc:
         return ToolExecution.error(str(exc), data={"provider": "searxng"})
     payload = [result.to_dict() for result in results]
     return ToolExecution.success(

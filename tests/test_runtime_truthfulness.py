@@ -129,5 +129,5 @@ def test_app_launch_response_uses_verification_metadata(tmp_path: Path) -> None:
         "app_connector.launch",
         "app_connector.launch",
     ]
-    assert "Otworzyłem Discord" in result["message"]
-    assert "nie mogę potwierdzić wyniku" in result["message"]
+    assert "Discord jest otwarty" in result["message"]
+    assert "nie mogę jeszcze potwierdzić okna" in result["message"]

@@ -57,7 +57,13 @@ DEFAULT_CONFIG: dict[str, Any] = {
         }
     },
     "web_search": {
+        "provider": "searxng",
         "searxng_url": "",
+        "timeout_seconds": 15,
+        "max_results": 5,
+        "language": "pl",
+        "region": "PL",
+        "browser_fallback_url": "https://www.google.com/search?q={query}",
     },
     "apps": {
         "aliases": {
@@ -244,7 +250,32 @@ class JarvisConfig:
 
     @property
     def searxng_url(self) -> str:
-        return str(self.raw.get("web_search", {}).get("searxng_url", "")).rstrip("/")
+        return os.environ.get(
+            "SEARXNG_URL",
+            str(self.raw.get("web_search", {}).get("searxng_url", "")),
+        ).rstrip("/")
+
+    @property
+    def search_provider(self) -> str:
+        return os.environ.get("SEARCH_PROVIDER", str(self.raw.get("web_search", {}).get("provider", "searxng"))).strip()
+
+    @property
+    def search_timeout_seconds(self) -> int:
+        return max(1, min(int(self.raw.get("web_search", {}).get("timeout_seconds", 15)), 60))
+
+    @property
+    def search_max_results(self) -> int:
+        return max(1, min(int(self.raw.get("web_search", {}).get("max_results", 5)), 20))
+
+    @property
+    def search_language(self) -> str:
+        return str(self.raw.get("web_search", {}).get("language", "pl")).strip()
+
+    @property
+    def search_browser_fallback_url(self) -> str:
+        return str(
+            self.raw.get("web_search", {}).get("browser_fallback_url", "https://www.google.com/search?q={query}")
+        ).strip()
 
     @property
     def app_aliases(self) -> dict[str, str]:

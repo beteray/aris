@@ -66,8 +66,12 @@ class SetupAssistant:
             "status": FeatureStatus.WORKING.value if importlib.util.find_spec("playwright") else FeatureStatus.NOT_CONFIGURED.value,
         }
         components["searxng"] = {
-            "status": FeatureStatus.PARTIAL.value if self.config.searxng_url else FeatureStatus.NOT_CONFIGURED.value,
+            "status": FeatureStatus.PARTIAL.value if self.config.search_provider == "searxng" and self.config.searxng_url else FeatureStatus.NOT_CONFIGURED.value,
             "url": self.config.searxng_url,
+            "provider": "searxng" if self.config.search_provider == "searxng" and self.config.searxng_url else "browser_fallback",
+            "browser_fallback_available": True,
+            "test_command": f'"{sys.executable}" tools/check_web_search.py',
+            "example_config": {"web_search": {"provider": "searxng", "searxng_url": "http://127.0.0.1:8080"}},
         }
         components["ntfy"] = {
             "status": FeatureStatus.PARTIAL.value if self.config.ntfy_topic else FeatureStatus.NOT_CONFIGURED.value,
@@ -123,7 +127,7 @@ class SetupAssistant:
             "syncthing": "winget install --id Syncthing.Syncthing",
             "kde_connect": "winget install --id KDE.KDEConnect",
             "localsend": "winget install --id LocalSend.LocalSend",
-            "searxng": "Set web_search.searxng_url in data/config.json.",
+            "searxng": "Set SEARXNG_URL or web_search.searxng_url in data/config.json, then run tools/check_web_search.py.",
             "ntfy": "Set android.ntfy.topic in data/config.json or JARVIS_NTFY_TOPIC.",
             "default_chat_model": "ollama pull llama3.1:8b",
             "coding_model": "ollama pull qwen2.5-coder:7b",

@@ -80,7 +80,7 @@ def run_release_checks(root: Path) -> list[Check]:
                     daily == {
                         "sprawdź system": ["system.status"],
                         "pokaż plan": ["today.next_step"],
-                        "co dzisiaj nowego": ["browser.search"],
+                        "co dzisiaj nowego": ["news.summary"],
                         "sprawdź co nie działa": ["self_repair.plan"],
                     },
                     daily,

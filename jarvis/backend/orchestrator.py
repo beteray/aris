@@ -689,6 +689,7 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
         vision_smoke=vision_smoke,
     )
     web_search = WebSearchProvider(config)
+    context.web_search = web_search
     voice_router = VoiceCommandRouter(broker)
     health_monitor = HealthMonitor(
         tool_registry=tools,

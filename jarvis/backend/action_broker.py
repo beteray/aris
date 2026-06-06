@@ -51,7 +51,7 @@ class ActionBroker:
             action_id=str(uuid.uuid4()),
             tool_name="emergency.stop",
             status=ActionStatus.STOPPED,
-            message="Emergency stop active. Mode returned to SAFE.",
+            message="Zatrzymuję. Tryb SAFE aktywny.",
             data={"source": source, "mode": self.state.mode.value},
             verification={"logged": True, "mode": self.state.mode.value},
         )

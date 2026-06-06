@@ -67,6 +67,7 @@ from jarvis.tools.browser_research import (
     browser_research_tool,
     browser_search_tool,
 )
+from jarvis.tools.web_tools import fact_check_tool, news_summary_tool, research_summary_tool, web_search_tool
 from jarvis.tools.coding import (
     coding_check_requirements_tool,
     coding_project_info_tool,
@@ -520,6 +521,10 @@ def register_phase5_tools(registry: ToolRegistry) -> None:
         ("browser.page_read", "Read text from an explicit http/https page URL.", browser_page_read_tool),
         ("browser.extract_links", "Extract links from an explicit http/https page URL.", browser_extract_links_tool),
         ("browser.research", "Collect search results through configured SearXNG.", browser_research_tool),
+        ("web.search", "Search current information through SearXNG or an honest browser fallback.", web_search_tool),
+        ("news.summary", "Collect and summarize current news only from returned search results.", news_summary_tool),
+        ("fact_check", "Collect current sources for a fact check without inventing a verdict.", fact_check_tool),
+        ("research.summary", "Collect current research sources through configured search.", research_summary_tool),
         ("coding.project_info", "Read local project metadata.", coding_project_info_tool),
         ("coding.read_logs", "Read recent local Jarvis JSONL logs.", coding_read_logs_tool),
         ("coding.check_requirements", "Run pip check for the current environment.", coding_check_requirements_tool),

@@ -337,7 +337,7 @@ class AppDiscovery:
     def launch(self, name: str, verify_timeout: float = 1.5) -> dict[str, Any]:
         matches = self.resolve(name)
         if not matches:
-            return {"status": "NOT_FOUND", "verified": False, "message": f"Nie znalazłem aplikacji {name} w rejestrze, menu Start ani na pulpicie. Mogę ją dodać, jeśli wskażesz plik, skrót albo otworzysz ją ręcznie i powiesz: 'Jarvis, naucz się tej aplikacji'.", "candidates": []}
+            return {"status": "NOT_FOUND", "verified": False, "message": f"Nie znalazłem {name}. Możesz dodać ścieżkę w ustawieniach aplikacji albo nauczyć Jarvisa tej aplikacji.", "candidates": []}
         if len(matches) > 1:
             names = [entry.display_name for entry in matches[:5]]
             return {"status": "AMBIGUOUS", "verified": False, "message": f"Znalazłem kilka aplikacji pasujących do {name}: {', '.join(names)}. Którą wybrać?", "candidates": [entry.to_dict() for entry in matches[:5]]}

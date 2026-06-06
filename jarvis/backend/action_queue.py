@@ -246,7 +246,12 @@ class ActionQueue:
         if "setup.plan" in tool_names:
             return "Przygotowałem wyłącznie plan konfiguracji. Żadna instalacja ani zmiana nie została wykonana."
         if "self_repair.plan" in tool_names:
-            return "Self-Repair sprawdził zdrowie i konfigurację oraz przygotował plan naprawy. Niczego nie zmieniono."
+            result = next(result for result in results if result.get("tool_name") == "self_repair.plan")
+            return self._self_repair_message(result)
+        if "notes.list" in tool_names and len(results) == 1:
+            return self._notes_message(results[0])
+        if tool_names & {"web.search", "news.summary", "fact_check", "research.summary"} and len(results) == 1:
+            return str(results[0].get("message", "Web/Search nie zwrócił odpowiedzi."))
         if "system.status" in tool_names and len(results) == 1:
             return str(results[0].get("message", "Status systemu jest niedostępny."))
         messages = {
@@ -304,18 +309,70 @@ class ActionQueue:
                     unverified.append(target)
             else:
                 if result.get("status") == ActionStatus.NOT_CONFIGURED.value and result.get("data", {}).get("status") == "NOT_FOUND":
-                    failures.append(str(result.get("message", f"Nie znalazłem aplikacji {target}.")))
+                    failures.append(self._missing_app_message(target))
                 else:
                     failures.append(f"Nie udało się uruchomić {target}. Powód: {result.get('message', 'nieznany błąd')}")
         messages: list[str] = []
         if verified:
-            messages.append(f"Otworzyłem {self._join_targets(verified)}.")
+            messages.extend(self._verified_app_message(target) for target in verified)
         if unverified:
-            messages.append(
-                f"Wysłałem polecenie otwarcia {self._join_targets(unverified)}, ale nie mogę potwierdzić wyniku."
-            )
+            messages.extend(self._unverified_app_message(target) for target in unverified)
         messages.extend(failures)
         return " ".join(messages) or "Nie wykonano żadnego polecenia otwarcia."
+
+    def _notes_message(self, result: dict[str, Any]) -> str:
+        notes = result.get("data", {}).get("notes", [])
+        if not isinstance(notes, list) or not notes:
+            return "Nie masz jeszcze zapisanych notatek."
+        lines = []
+        for index, note in enumerate(notes[:5], start=1):
+            if isinstance(note, dict):
+                lines.append(f"{index}) {str(note.get('content') or note.get('title') or '').strip()}")
+        return "Najnowsze notatki: " + " ".join(lines)
+
+    def _self_repair_message(self, result: dict[str, Any]) -> str:
+        diagnosis = result.get("data", {}).get("diagnosis", {})
+        components = diagnosis.get("components", {}) if isinstance(diagnosis, dict) else {}
+        labels = {
+            "ollama_server": "Ollama", "ollama_models": "modele", "app_connectors": "aplikacje",
+            "android_bridge": "Android", "searxng": "Web/Search", "faster_whisper_cli": "STT",
+            "piper_tts": "TTS", "microphone": "mikrofon", "output_audio": "audio", "smart_home": "Smart Home",
+        }
+        working = [label for name, label in labels.items() if components.get(name, {}).get("status") == "WORKING"]
+        partial = [label for name, label in labels.items() if components.get(name, {}).get("status") == "PARTIAL"]
+        missing = [label for name, label in labels.items() if components.get(name, {}).get("status") in {"NOT_CONFIGURED", "DISABLED", "ERROR"}]
+        next_step = str(diagnosis.get("next_step", "")).replace("Najbliższy krok:", "").strip()
+        parts = [f"Sprawdziłem Jarvisa. Działa: {', '.join(working) or 'rdzeń, notatki, NCU i status'}."]
+        if partial:
+            parts.append(f"Częściowo działa: {', '.join(partial)}.")
+        if missing:
+            parts.append(f"Nie skonfigurowano: {', '.join(missing)}.")
+        if next_step:
+            parts.append(f"Najlepszy następny krok: {next_step}")
+        parts.append("Niczego nie zmieniono.")
+        return " ".join(parts)
+
+    def _app_name(self, target: str) -> str:
+        return {"discord": "Discord", "spotify": "Spotify", "vscode": "VS Code"}.get(target.casefold(), target)
+
+    def _verified_app_message(self, target: str) -> str:
+        if target.casefold() in {"discord", "spotify", "vscode", "chrome", "edge"}:
+            return f"{self._app_name(target)} jest otwarty."
+        return f"Otworzyłem {target}."
+
+    def _app_object_name(self, target: str) -> str:
+        return {"discord": "Discorda", "spotify": "Spotify", "vscode": "VS Code"}.get(target.casefold(), target)
+
+    def _unverified_app_message(self, target: str) -> str:
+        if target.casefold() in {"discord", "spotify", "vscode", "chrome", "edge"}:
+            return f"Wysłałem polecenie otwarcia {self._app_object_name(target)}, ale nie mogę jeszcze potwierdzić okna."
+        return f"Wysłałem polecenie otwarcia {target}, ale nie mogę potwierdzić wyniku."
+
+    def _missing_app_message(self, target: str) -> str:
+        known = {"discord": "Discorda", "spotify": "Spotify", "vscode": "VS Code"}
+        if target.casefold() in known:
+            return f"Nie znalazłem {known[target.casefold()]}. Możesz dodać ścieżkę w ustawieniach aplikacji."
+        return f"Nie znalazłem aplikacji {target}. Możesz dodać ścieżkę w ustawieniach aplikacji."
 
     def _smart_home_message(self, results: list[dict[str, Any]]) -> str:
         result = results[-1]

@@ -14,7 +14,7 @@ from jarvis.smart_home.smart_home_intents import SmartHomeIntentResolver
 
 
 def _clean(value: str) -> str:
-    return " ".join(value.strip().strip("\"'`").strip(" .,:;").split())
+    return " ".join(value.strip().strip("\"'`").strip(" .,:;!?").split())
 
 
 def _normalize(value: str) -> str:
@@ -36,7 +36,7 @@ def _normalize(value: str) -> str:
     }
     for source, target in replacements.items():
         text = text.replace(source.lower(), target)
-    return " ".join(text.split())
+    return " ".join(text.strip(" .,:;!?").split())
 
 
 def _strip_polish_case_suffix(value: str) -> str:
@@ -493,13 +493,13 @@ class NaturalCommandUnderstanding:
         if normalized in {"pokaz plan", "co dalej", "show plan"}:
             return self._action("today_next_step", "today", RiskLevel.READ_ONLY, "today.next_step", {})
 
-        if normalized in {"co dzisiaj nowego", "co nowego dzisiaj", "today news"}:
+        if normalized in {"co dzisiaj nowego", "co nowego dzisiaj", "sprawdz najnowsze wiadomosci", "co nowego w swiecie", "today news"}:
             return self._action(
-                "web_search",
+                "news_summary",
                 "co dzisiaj nowego",
                 RiskLevel.READ_ONLY,
-                "browser.search",
-                {"query": "co dzisiaj nowego", "limit": 5},
+                "news.summary",
+                {"query": "najnowsze wiadomości dzisiaj", "limit": 5},
             )
 
         if normalized in {"sprawdz gpu ai", "status gpu ai", "gpu ai status"}:
@@ -608,6 +608,22 @@ class NaturalCommandUnderstanding:
                 "browser.search",
                 {"query": browser_search},
             )
+
+        news_query = self._extract_news_query(segment, normalized)
+        if news_query is not None:
+            return self._action("news_summary", news_query, RiskLevel.READ_ONLY, "news.summary", {"query": news_query})
+
+        fact_query = self._extract_fact_check(segment, normalized)
+        if fact_query is not None:
+            return self._action("fact_check", fact_query, RiskLevel.READ_ONLY, "fact_check", {"query": fact_query})
+
+        research_query = self._extract_research_query(segment, normalized)
+        if research_query is not None:
+            return self._action("research_summary", research_query, RiskLevel.READ_ONLY, "research.summary", {"query": research_query})
+
+        current_query = self._extract_current_query(segment, normalized)
+        if current_query is not None:
+            return self._action("web_search", current_query, RiskLevel.READ_ONLY, "web.search", {"query": current_query})
 
         if normalized in {"co jest na ekranie", "wyjasnij widoczny blad", "explain visible error"}:
             return self._action(
@@ -842,6 +858,7 @@ class NaturalCommandUnderstanding:
         patterns = [
             r"^(?:wyszukaj|search)\s+(?:w\s+sieci|web|internet)\s+(?P<query>.+)$",
             r"^(?:szukaj|search)\s+(?P<query>.+?)\s+(?:w\s+sieci|w\s+internecie|on\s+web)$",
+            r"^(?:sprawdz|sprawdź)\s+w\s+internecie\s+(?P<query>.+)$",
         ]
         for pattern in patterns:
             match = re.match(pattern, segment, flags=re.IGNORECASE)
@@ -849,6 +866,40 @@ class NaturalCommandUnderstanding:
                 return _clean(match.group("query"))
         if normalized.startswith("web search "):
             return _clean(segment.split(" ", 2)[2])
+        return None
+
+    def _extract_news_query(self, segment: str, normalized: str) -> str | None:
+        match = re.match(r"^(?:sprawdz\s+)?(?:newsy|news|wiadomosci)\s+(?:o\s+)?(?P<query>.+)$", normalized)
+        if match:
+            return _clean(match.group("query"))
+        return None
+
+    def _extract_fact_check(self, segment: str, normalized: str) -> str | None:
+        patterns = [
+            r"^(?:czy\s+to\s+prawda|fact\s*check)\s*:?\s*(?P<query>.*)$",
+            r"^(?:sprawdz|sprawdź)\s+czy\s+to\s+prawda\s*:?\s*(?P<query>.*)$",
+        ]
+        for pattern in patterns:
+            match = re.match(pattern, segment, flags=re.IGNORECASE)
+            if match:
+                return _clean(match.group("query")) or segment
+        return None
+
+    def _extract_research_query(self, segment: str, normalized: str) -> str | None:
+        patterns = [
+            r"^(?:znajdz|znajdź)\s+mi\s+informacje\s+o\s+(?P<query>.+)$",
+            r"^(?:zbadaj|research)\s+(?P<query>.+)$",
+        ]
+        for pattern in patterns:
+            match = re.match(pattern, segment, flags=re.IGNORECASE)
+            if match:
+                return _clean(match.group("query"))
+        return None
+
+    def _extract_current_query(self, segment: str, normalized: str) -> str | None:
+        markers = {"dzisiaj", "dzisiejszy", "dzisiejsza", "najnowszy", "najnowsze", "aktualny", "aktualna", "aktualne", "obecnie"}
+        if any(marker in normalized.split() for marker in markers) and len(normalized.split()) > 2:
+            return _clean(segment)
         return None
 
     def _extract_note(self, segment: str, normalized: str) -> str | None:
@@ -1197,7 +1248,7 @@ class NaturalCommandUnderstanding:
             if action.intent in {"open_app", "launch_app_connector"}:
                 return f"Otwieram {action.target}."
             if action.intent == "create_note":
-                return "Zapisuje notatke."
+                return "Zapisuję notatkę."
             if action.intent == "system_status":
                 return "Sprawdzam status systemu."
             if action.intent == "undo_last":

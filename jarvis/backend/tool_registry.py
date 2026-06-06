@@ -43,6 +43,7 @@ class ToolContext:
     model_runtime: Any | None = None
     broker: Any | None = None
     health_monitor: Any | None = None
+    web_search: Any | None = None
 
 
 ToolHandler = Callable[[dict[str, Any], ToolContext], ToolExecution]

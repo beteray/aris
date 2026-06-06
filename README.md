@@ -442,9 +442,51 @@ Jak mówię odpal setup, chodzi mi o Discord, Spotify i OBS
 Odpal setup
 Cofnij
 Jarvis stop
+Sprawdź co nie działa
+Co dzisiaj nowego?
+Sprawdź newsy o GTA 6
+Sprawdź w internecie informacje o Pythonie
 ```
 
 Commands that map to configured tools run through the Action Broker. Recognized but unimplemented actions, such as closing an app, are reported as `NOT_CONFIGURED` and are not executed.
+
+## Configure Web Search
+
+Recommended provider: a local or trusted SearXNG instance. Set `SEARXNG_URL` or configure `web_search.searxng_url` in `data/config.json`:
+
+```json
+{
+  "web_search": {
+    "provider": "searxng",
+    "searxng_url": "http://127.0.0.1:8080",
+    "timeout_seconds": 15,
+    "max_results": 5,
+    "language": "pl"
+  }
+}
+```
+
+Verify it with:
+
+```bat
+.\.venv\Scripts\python.exe tools\check_web_search.py
+```
+
+Without SearXNG, Jarvis can only open a browser search fallback. It does not claim to have read those results and must not invent current news.
+
+Daily manual test:
+
+```text
+witam
+status
+zapisz notatkę: test Jarvisa
+pokaż notatki
+otwórz Discorda
+otwórz Spotify
+Jarvis stop
+sprawdź co nie działa
+co dzisiaj nowego?
+```
 
 ## Not Configured Yet
 
