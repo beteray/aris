@@ -3,8 +3,8 @@ from __future__ import annotations
 import subprocess
 
 from jarvis.android.adb_bridge import AdbBridge
-from jarvis.android.process_utils import resolve_executable
 from jarvis.backend.config import JarvisConfig
+from jarvis.backend.process_utils import resolve_executable
 from jarvis.backend.status import FeatureStatus, HealthCheck
 
 

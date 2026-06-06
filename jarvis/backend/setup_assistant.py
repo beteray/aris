@@ -3,7 +3,6 @@ from __future__ import annotations
 import importlib.util
 import json
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -11,6 +10,7 @@ from typing import Any
 from jarvis.backend.config import JarvisConfig
 from jarvis.backend.connector_registry import ConnectorRegistry
 from jarvis.backend.status import FeatureStatus, HealthCheck
+from jarvis.backend.process_utils import run_process
 from jarvis.ai.ollama_client import OllamaClient
 
 
@@ -198,22 +198,34 @@ class SetupAssistant:
             unavailable = {"status": FeatureStatus.NOT_CONFIGURED.value, "message": "Windows audio endpoint detection is unavailable."}
             return {"microphone": unavailable, "output_audio": unavailable}
         try:
-            completed = subprocess.run(
+            completed = run_process(
                 [
                     "powershell",
                     "-NoProfile",
                     "-Command",
                     "Get-PnpDevice -Class AudioEndpoint -Status OK | Select-Object FriendlyName | ConvertTo-Json -Compress",
                 ],
-                capture_output=True,
-                text=True,
                 timeout=8,
             )
-            raw = json.loads(completed.stdout or "[]") if completed.returncode == 0 else []
+            if completed.returncode != 0:
+                failure = {
+                    "status": FeatureStatus.ERROR.value,
+                    "devices": [],
+                    "message": "Windows audio endpoint detection command failed.",
+                    "returncode": completed.returncode,
+                    "stderr": completed.stderr.strip(),
+                }
+                return {"microphone": dict(failure), "output_audio": dict(failure)}
+            raw = json.loads(completed.stdout or "[]")
             rows = raw if isinstance(raw, list) else [raw] if isinstance(raw, dict) else []
             names = [str(item.get("FriendlyName", "")).strip() for item in rows if item.get("FriendlyName")]
-        except Exception:
-            names = []
+        except Exception as exc:
+            failure = {
+                "status": FeatureStatus.ERROR.value,
+                "devices": [],
+                "message": f"Windows audio endpoint detection failed: {exc}",
+            }
+            return {"microphone": dict(failure), "output_audio": dict(failure)}
         microphone = [name for name in names if any(marker in name.casefold() for marker in ["microphone", "mikrofon", "input"])]
         output = [name for name in names if name not in microphone]
         return {

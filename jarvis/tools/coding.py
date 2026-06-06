@@ -1,23 +1,17 @@
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
 from jarvis.backend.action_types import ToolExecution
+from jarvis.backend.process_utils import run_process
 from jarvis.backend.tool_registry import ToolContext
 
 
 def _run_command(command: list[str], cwd: Path, timeout: int = 60) -> dict[str, Any]:
-    completed = subprocess.run(
-        command,
-        cwd=cwd,
-        capture_output=True,
-        text=True,
-        timeout=timeout,
-    )
+    completed = run_process(command, cwd=cwd, timeout=timeout)
     return {
         "command": command,
         "returncode": completed.returncode,
@@ -28,7 +22,7 @@ def _run_command(command: list[str], cwd: Path, timeout: int = 60) -> dict[str, 
 
 def _git_value(root: Path, args: list[str]) -> str | None:
     try:
-        completed = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, timeout=10)
+        completed = run_process(["git", *args], cwd=root, timeout=10)
     except Exception:
         return None
     if completed.returncode != 0:

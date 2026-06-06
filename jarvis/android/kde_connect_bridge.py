@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from jarvis.android.process_utils import resolve_executable, run_command
+from jarvis.backend.process_utils import resolve_executable, run_command
 from jarvis.backend.config import JarvisConfig
 from jarvis.backend.status import FeatureStatus, HealthCheck
 
