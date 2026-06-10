@@ -2,6 +2,17 @@
 
 Jarvis Core Layer is a Windows-first, local-first assistant core. The current build includes verified Phase 1-7 foundations, a brokered Improvement Pack, and an optional Home Assistant-based Smart Home connector.
 
+Primary user-facing identity: **A.R.I.S. — Adaptive Reasoning & Integrated System**. `Jarvis` remains the internal compatibility name for the existing package and paths.
+
+## A.R.I.S. Core Architecture
+
+```text
+User input -> A.R.I.S. Core -> Fast Router / visible Planner
+-> Capability Registry -> Action Broker / existing tool -> Structured Result
+```
+
+Call the central entrypoint with `runtime.handle_user_input(text, source="text")`. Ask `co możesz zrobić?` to list capabilities grouped by honest status. See `docs/ARIS_CORE.md`.
+
 This is not a full Jarvis system yet. Later features are shown as `NOT_CONFIGURED` or `COMING_SOON` instead of being exposed as working.
 
 Current overall status after the latest audit: `PARTIAL / NOT READY`.
@@ -92,6 +103,9 @@ Useful endpoints:
 - `POST /files/info`
 - `GET /connectors`
 - `POST /chat`
+- `POST /core/input`
+- `GET /core/capabilities`
+- `POST /core/capabilities/{capability_id}/execute`
 - `POST /ncu`
 - `POST /commands`
 - `POST /commands/confirm`

@@ -474,8 +474,8 @@ class MainWindow(QMainWindow):
             return
         self.chat_input.clear()
         self.chat_log.append(f"You: {text}")
-        result = self.runtime.handle_chat(text)
-        self.chat_log.append(f"Jarvis: {result.get('message', result.get('status'))}")
+        result = self.runtime.handle_user_input(text, source="gui")
+        self.chat_log.append(f"A.R.I.S.: {result.get('message', result.get('status'))}")
         self.record_action_status(result)
         self.statusBar().showMessage(str(result.get("message", result.get("status", "")))[:160])
         self.refresh_status_labels()

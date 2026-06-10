@@ -101,7 +101,7 @@ from jarvis.tools.file_manager import (
     file_zip_tool,
 )
 from jarvis.tools.macros import list_macros_tool, set_macro_tool
-from jarvis.tools.memory_tools import save_correction_memory_tool
+from jarvis.tools.memory_tools import list_memories_tool, save_correction_memory_tool, save_memory_tool
 from jarvis.tools.notes import create_note_tool, list_notes_tool
 from jarvis.tools.phase6 import (
     mode_focus_plan_tool,
@@ -280,6 +280,24 @@ def register_phase2_tools(registry: ToolRegistry) -> None:
             risk=RiskLevel.LOW_RISK,
             required_mode=PermissionMode.ASSIST,
             handler=save_correction_memory_tool,
+        )
+    )
+    registry.register(
+        ToolSpec(
+            name="memory.save",
+            description="Save a local structured memory through the Action Broker.",
+            risk=RiskLevel.LOW_RISK,
+            required_mode=PermissionMode.ASSIST,
+            handler=save_memory_tool,
+        )
+    )
+    registry.register(
+        ToolSpec(
+            name="memory.list",
+            description="List local structured memories.",
+            risk=RiskLevel.READ_ONLY,
+            required_mode=PermissionMode.SAFE,
+            handler=list_memories_tool,
         )
     )
 

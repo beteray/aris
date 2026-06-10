@@ -17,6 +17,20 @@ class ChatRequest(BaseModel):
     message: str
 
 
+class CoreInputRequest(BaseModel):
+    message: str
+    source: str = "api"
+    context: dict[str, Any] = Field(default_factory=dict)
+    include_debug: bool = False
+
+
+class CoreCapabilityRequest(BaseModel):
+    args: dict[str, Any] = Field(default_factory=dict)
+    confirmed: StrictBool = False
+    confirmation_kind: str | None = None
+    include_debug: bool = False
+
+
 class MemorySearchRequest(BaseModel):
     query: str
     limit: int = 5
@@ -103,7 +117,7 @@ def get_runtime() -> JarvisRuntime:
     return _runtime
 
 
-app = FastAPI(title="Jarvis Core Layer", version="1.0.0")
+app = FastAPI(title="A.R.I.S. Core Layer", version="1.0.0")
 
 
 @app.middleware("http")
@@ -124,7 +138,7 @@ async def protect_non_local_requests(request: Request, call_next: Any) -> Any:
 
 @app.get("/")
 def root() -> dict[str, str]:
-    return {"name": "Jarvis Core Layer for Windows", "phase": "7+improvement-pack"}
+    return {"name": "A.R.I.S. Core Layer for Windows", "legacy_alias": "Jarvis", "phase": "core-phase-1"}
 
 
 @app.get("/api/safety")
@@ -239,6 +253,34 @@ def connectors() -> list[dict[str, Any]]:
 @app.post("/chat")
 def chat(request: ChatRequest) -> dict[str, Any]:
     return get_runtime().handle_chat(request.message)
+
+
+@app.post("/core/input")
+def core_input(request: CoreInputRequest) -> dict[str, Any]:
+    return get_runtime().handle_user_input(
+        request.message,
+        source=request.source,
+        context=request.context,
+        include_debug=request.include_debug,
+    )
+
+
+@app.get("/core/capabilities")
+def core_capabilities() -> dict[str, Any]:
+    core = get_runtime().aris_core()
+    return {"identity": {"primary": "A.R.I.S.", "legacy_alias": "Jarvis"}, "capabilities": core.capabilities.to_dict()}
+
+
+@app.post("/core/capabilities/{capability_id}/execute")
+def core_execute_capability(capability_id: str, request: CoreCapabilityRequest) -> dict[str, Any]:
+    return get_runtime().aris_core().execute_capability(
+        capability_id,
+        request.args,
+        source="api",
+        include_debug=request.include_debug,
+        confirmed=request.confirmed,
+        confirmation_kind=request.confirmation_kind,
+    )
 
 
 @app.post("/ncu")

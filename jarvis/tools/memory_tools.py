@@ -6,6 +6,38 @@ from jarvis.backend.action_types import ToolExecution
 from jarvis.backend.tool_registry import ToolContext
 
 
+def save_memory_tool(args: dict[str, Any], context: ToolContext) -> ToolExecution:
+    content = str(args.get("content", "")).strip()
+    if not content:
+        return ToolExecution.error("Memory content cannot be empty.")
+    entry = context.memory.create_memory(
+        memory_type=str(args.get("type", "user_memory")),
+        title=str(args.get("title", "A.R.I.S. memory")),
+        content=content,
+        source=str(args.get("source", "action_broker")),
+    )
+    return ToolExecution.success(
+        "Memory saved.",
+        data={"memory": entry.to_dict()},
+        verification={"verified": True, "memory_id": entry.id},
+    )
+
+
+def list_memories_tool(args: dict[str, Any], context: ToolContext) -> ToolExecution:
+    memories = [
+        item.to_dict()
+        for item in context.memory.list_memories(
+            memory_type=str(args.get("type", "")).strip() or None,
+            limit=int(args.get("limit", 20)),
+        )
+    ]
+    return ToolExecution.success(
+        "Memories loaded.",
+        data={"memories": memories},
+        verification={"verified": True, "count": len(memories)},
+    )
+
+
 def save_correction_memory_tool(args: dict[str, Any], context: ToolContext) -> ToolExecution:
     from_value = str(args.get("from", "")).strip()
     to_value = str(args.get("to", "")).strip()

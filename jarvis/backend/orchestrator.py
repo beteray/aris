@@ -148,10 +148,27 @@ class JarvisRuntime:
     health_monitor: HealthMonitor
     _fast_status_cache: dict[str, Any] | None = field(default=None, repr=False)
     _fast_status_cached_at: float = field(default=0.0, repr=False)
+    _aris_core: Any | None = field(default=None, repr=False)
 
     def set_mode(self, mode: str) -> dict[str, Any]:
         self.broker.set_mode(PermissionMode.from_value(mode))
         return {"mode": self.broker.state.mode.value}
+
+    def aris_core(self) -> Any:
+        if self._aris_core is None:
+            from jarvis.core.aris_core import ArisCore
+
+            self._aris_core = ArisCore(self)
+        return self._aris_core
+
+    def handle_user_input(
+        self,
+        text: str,
+        source: str = "text",
+        context: dict[str, Any] | None = None,
+        include_debug: bool = False,
+    ) -> dict[str, Any]:
+        return self.aris_core().handle_user_input(text, source=source, context=context, include_debug=include_debug)
 
     def handle_chat(self, message: str) -> dict[str, Any]:
         started = time.perf_counter()
@@ -323,7 +340,7 @@ class JarvisRuntime:
         normalized = self._strip_fast_wake_prefix(normalized)
         response: dict[str, Any] | None = None
         if normalized in {"witam", "siema", "hej", "czesc", "hello", "hi"}:
-            response = {"status": "SUCCESS", "message": "Witam. Jarvis jest gotowy.", "data": {"kind": "greeting"}}
+            response = {"status": "SUCCESS", "message": "Witam. A.R.I.S. jest gotowy.", "data": {"kind": "greeting", "legacy_alias": "Jarvis"}}
         elif normalized in {"dzieki", "dziekuje", "thanks", "thank you"}:
             response = {"status": "SUCCESS", "message": "Nie ma sprawy.", "data": {"kind": "thanks"}}
         elif normalized in {"ok", "okej", "okay"}:
@@ -518,6 +535,7 @@ class JarvisRuntime:
             "sprawdz",
             "uruchom",
             "ustaw",
+            "wykonaj",
             "wlacz",
             "wylacz",
             "wyslij",

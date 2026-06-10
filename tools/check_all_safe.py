@@ -9,6 +9,9 @@ def main() -> int:
     required = [
         root / "jarvis" / "backend" / "server.py",
         root / "jarvis" / "backend" / "api_security.py",
+        root / "jarvis" / "core" / "aris_core.py",
+        root / "jarvis" / "core" / "capability_registry.py",
+        root / "jarvis" / "core" / "result.py",
         root / "jarvis" / "internet" / "page_reader.py",
         root / "jarvis" / "tools" / "web_tools.py",
         root / "data" / "app_registry.example.json",
