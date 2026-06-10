@@ -78,7 +78,7 @@ class MainWindow(QMainWindow):
         self.addAction(palette_action)
 
         self.refresh_status_labels()
-        self.statusBar().showMessage("Jarvis gotowy")
+        self.statusBar().showMessage("A.R.I.S. gotowy")
         self.setStyleSheet(self._dark_stylesheet())
 
     def _build_top_bar(self) -> QHBoxLayout:
@@ -475,9 +475,13 @@ class MainWindow(QMainWindow):
         self.chat_input.clear()
         self.chat_log.append(f"You: {text}")
         result = self.runtime.handle_user_input(text, source="gui")
-        self.chat_log.append(f"A.R.I.S.: {result.get('message', result.get('status'))}")
+        status = str(result.get("status", ""))
+        self.chat_log.append(f"A.R.I.S. [{status}]: {result.get('message', status)}")
+        suggested = result.get("suggested_next_step")
+        if suggested:
+            self.chat_log.append(f"Następny krok: {suggested}")
         self.record_action_status(result)
-        self.statusBar().showMessage(str(result.get("message", result.get("status", "")))[:160])
+        self.statusBar().showMessage(f"{status}: {result.get('message', status)}"[:160])
         self.refresh_status_labels()
         self.refresh_logs()
 

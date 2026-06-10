@@ -38,6 +38,7 @@ def run_aris_core_checks(_root: Path) -> list[Check]:
         greeting = runtime.handle_user_input("witam", source="cli")
         help_result = runtime.handle_user_input("co możesz zrobić?", source="cli")
         health = runtime.handle_user_input("sprawdź co nie działa", source="cli")
+        prefixed_status = runtime.handle_user_input("Aris, pokaż status.", source="cli")
         stop = runtime.handle_user_input("stop", source="cli")
         runtime.broker.clear_emergency_stop()
         routines = core.capabilities.get("routine.list")
@@ -98,6 +99,7 @@ def run_aris_core_checks(_root: Path) -> list[Check]:
             ),
             Check("registry_help", help_result["status"] == "OK" and help_result["capability_id"] == "core.help" and help_result["details"]["groups"]["OK"], help_result),
             Check("health_through_core", health["capability_id"] == "health.check" and "components" in health["details"], health),
+            Check("daily_ux_handoff", prefixed_status["capability_id"] == "core.status" and "groups" in prefixed_status["details"], prefixed_status),
             Check("fast_greeting", greeting["module"] == "fast_router" and greeting["details"]["llm_called"] is False, greeting),
             Check("fast_stop", stop["capability_id"] == "core.stop" and stop["details"]["llm_called"] is False, stop),
             Check("honest_partial_and_missing", routines is not None and routines.status.value == "PARTIAL" and voice is not None and voice.status.value == "NOT_CONFIGURED", {"routine": routines.to_dict() if routines else None, "voice": voice.to_dict() if voice else None}),

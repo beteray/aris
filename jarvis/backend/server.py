@@ -278,8 +278,8 @@ def core_execute_capability(capability_id: str, request: CoreCapabilityRequest) 
         request.args,
         source="api",
         include_debug=request.include_debug,
-        confirmed=request.confirmed,
-        confirmation_kind=request.confirmation_kind,
+        confirmed=False,
+        confirmation_kind=None,
     )
 
 

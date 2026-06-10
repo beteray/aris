@@ -63,3 +63,25 @@ def test_core_memory_save_uses_broker_permissions(tmp_path: Path) -> None:
     assert blocked["status"] == "FAILED"
     assert saved["status"] == "OK"
     assert runtime.memory.list_memories()[0].content == "phase one memory"
+
+
+def test_capability_execute_api_does_not_accept_inline_confirmation(tmp_path: Path) -> None:
+    runtime = create_runtime(tmp_path)
+    runtime.set_mode("CONTROL")
+    server._runtime = runtime
+    try:
+        result = server.core_execute_capability(
+            "android.send_file",
+            server.CoreCapabilityRequest(
+                args={"source": str(tmp_path / "missing.txt")},
+                confirmed=True,
+                confirmation_kind="voice",
+            ),
+        )
+        unsupported = server.core_execute_capability("app.close", server.CoreCapabilityRequest(confirmed=True))
+        invalid = server.core_execute_capability("unknown.capability", server.CoreCapabilityRequest(confirmed=True))
+        assert result["status"] == "NEEDS_CONFIRMATION"
+        assert unsupported["status"] == "UNSUPPORTED"
+        assert invalid["status"] == "UNSUPPORTED"
+    finally:
+        server._runtime = None

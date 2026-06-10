@@ -13,6 +13,8 @@ User input -> A.R.I.S. Core -> Fast Router / visible Planner
 
 Call the central entrypoint with `runtime.handle_user_input(text, source="text")`. Ask `co możesz zrobić?` to list capabilities grouped by honest status. See `docs/ARIS_CORE.md`.
 
+Daily UX commands include `pokaż status`, `sprawdź co nie działa`, `napraw co możesz`, `jak zacząć?`, `pokaż zadania`, and honest capability filters such as `co jest nieskonfigurowane?`. Run `.\.venv\Scripts\python.exe tools\check_daily_ux.py` for the focused acceptance check.
+
 This is not a full Jarvis system yet. Later features are shown as `NOT_CONFIGURED` or `COMING_SOON` instead of being exposed as working.
 
 Current overall status after the latest audit: `PARTIAL / NOT READY`.

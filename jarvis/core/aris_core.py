@@ -1,14 +1,13 @@
 from __future__ import annotations
 
 import unicodedata
-import os
 from typing import Any
 
-from jarvis.backend.api_security import BIND_HOST_ENV, evaluate_bind_safety
 from jarvis.backend.permissions import RiskLevel, confirmation_for_risk
 from jarvis.backend.status import FeatureStatus
 from jarvis.core.brain import BrainPlanner
 from jarvis.core.capability_registry import Capability, CapabilityRegistry
+from jarvis.core.daily_ux import DailyUxService
 from jarvis.core.result import CoreResult, CoreStatus, normalize_result
 
 
@@ -21,6 +20,11 @@ class ArisCore:
         self.capabilities = CapabilityRegistry()
         self.brain = BrainPlanner(runtime)
         self._register_capabilities()
+        self.daily = DailyUxService(runtime, self)
+
+    def refresh_capabilities(self) -> None:
+        self.capabilities = CapabilityRegistry()
+        self._register_capabilities()
 
     def handle_user_input(
         self,
@@ -29,7 +33,7 @@ class ArisCore:
         context: dict[str, Any] | None = None,
         include_debug: bool = False,
     ) -> dict[str, Any]:
-        clean = text.strip()
+        clean = _strip_identity_prefix(text.strip())
         clean_source = source if source in SUPPORTED_SOURCES else "text"
         if not clean:
             return CoreResult(
@@ -98,13 +102,23 @@ class ArisCore:
             ).to_dict()
         arguments = dict(args or {})
         if capability_id == "core.help":
-            return self._help(source).to_dict()
+            return self.daily.capability_help(source, arguments.get("status_filter")).to_dict()
+        if capability_id == "core.status":
+            return self.daily.status(source).to_dict()
+        if capability_id == "health.check":
+            return self.daily.diagnostics(source).to_dict()
+        if capability_id == "repair.safe_fix":
+            return self.daily.safe_repair(source).to_dict()
+        if capability_id == "daily.onboarding":
+            return self.daily.onboarding(source, bool(arguments.get("configuration_focus"))).to_dict()
+        if capability_id == "daily.jobs":
+            return self.daily.jobs(source).to_dict()
+        if capability_id == "daily.current_activity":
+            return self.daily.jobs(source, current_only=True).to_dict()
         if capability_id == "core.stop":
             raw = self.runtime.broker.trigger_emergency_stop(source=f"aris_core:{source}").to_dict()
         elif capability_id == "core.cancel":
             raw = self.runtime.action_queue.cancel_pending(arguments.get("pending_action_id"))
-        elif capability_id == "health.check":
-            return self._health(source).to_dict()
         elif capability.tool_name is None:
             return CoreResult(
                 status=capability.status,
@@ -130,67 +144,26 @@ class ArisCore:
             include_debug=include_debug,
         ).to_dict()
 
-    def _help(self, source: str) -> CoreResult:
-        groups = self.capabilities.grouped()
-        labels = [
-            ("OK", "OK"),
-            ("PARTIAL", "PARTIAL"),
-            ("NOT_CONFIGURED", "NOT_CONFIGURED"),
-            ("UNSUPPORTED", "UNSUPPORTED"),
-        ]
-        lines = ["A.R.I.S. capabilities:"]
-        for status, label in labels:
-            items = groups.get(status, [])
-            if items:
-                lines.append(f"{label}: " + ", ".join(item["capability_id"] for item in items))
-        return CoreResult(
-            status=CoreStatus.OK,
-            message="\n".join(lines),
-            details={"groups": groups, "identity": {"primary": "A.R.I.S.", "legacy_alias": "Jarvis"}},
-            source=source,
-            module="capability_registry",
-            capability_id="core.help",
-        )
-
-    def _health(self, source: str) -> CoreResult:
-        report = self.runtime.health_monitor.run_checks().to_dict()
-        checks = {item["name"]: item for item in report["checks"]}
-        bind = evaluate_bind_safety(os.environ.get(BIND_HOST_ENV, "127.0.0.1"))
-        selected = {
-            "core": {"status": "OK", "message": "A.R.I.S. Core is active."},
-            "command_router": checks.get("ncu"),
-            "action_broker": checks.get("action_broker"),
-            "memory": checks.get("database"),
-            "notes": checks.get("database"),
-            "apps": checks.get("app_discovery"),
-            "web_search": checks.get("web_search"),
-            "android": checks.get("android_bridge"),
-            "voice_input": checks.get("voice_input"),
-            "voice_output": checks.get("voice_output"),
-            "plugins": {"status": "PARTIAL", "message": "Plugins are manifest-only.", "checks": [item for item in report["checks"] if item["name"].startswith("plugin:")]},
-            "backend_security": {"status": bind.status, "message": bind.message},
-            "recent_critical_errors": checks.get("last_errors"),
-        }
-        unhealthy = [name for name, item in selected.items() if isinstance(item, dict) and item.get("status") not in {"OK", "WORKING"}]
-        return CoreResult(
-            status=CoreStatus.PARTIAL if unhealthy else CoreStatus.OK,
-            message=f"Sprawdzono centralne komponenty. Wymagają uwagi: {', '.join(unhealthy) if unhealthy else 'brak'}.",
-            details={"components": selected, "health_summary": report["summary"]},
-            source=source,
-            module="health_monitor",
-            capability_id="health.check",
-            suggested_next_step="Uruchom „sprawdź czego brakuje”, aby zobaczyć zalecenia konfiguracji." if unhealthy else None,
-        )
-
     def _direct_capability(self, normalized: str) -> tuple[str, dict[str, Any]] | None:
         routes: dict[str, tuple[str, dict[str, Any]]] = {
             "co mozesz zrobic": ("core.help", {}),
             "co potrafisz": ("core.help", {}),
             "help": ("core.help", {}),
+            "pomoc": ("core.help", {}),
             "pokaz status": ("core.status", {}),
             "sprawdz co nie dziala": ("health.check", {}),
+            "co nie dziala": ("health.check", {}),
+            "co dziala": ("core.help", {"status_filter": "OK"}),
+            "co jest nieskonfigurowane": ("core.help", {"status_filter": "NOT_CONFIGURED"}),
+            "co jest czesciowe": ("core.help", {"status_filter": "PARTIAL"}),
+            "co jest zepsute": ("core.help", {"status_filter": "FAILED"}),
+            "napraw co mozesz": ("repair.safe_fix", {}),
             "pokaz pamiec": ("memory.list", {}),
             "pokaz rutyny": ("routine.list", {}),
+            "pokaz zadania": ("daily.jobs", {}),
+            "co teraz robisz": ("daily.current_activity", {}),
+            "jak zaczac": ("daily.onboarding", {}),
+            "jak cie skonfigurowac": ("daily.onboarding", {"configuration_focus": True}),
             "otworz folder projektu": ("file.open_folder", {"path": "project"}),
         }
         return routes.get(normalized)
@@ -209,7 +182,7 @@ class ArisCore:
         self._register("core.stop", "Emergency stop", "Natychmiast zatrzymuje wykonywanie i wraca do SAFE.", "action_broker", ["stop"], ok, RiskLevel.READ_ONLY)
         self._register("core.cancel", "Anulowanie", "Anuluje oczekującą akcję.", "action_queue", ["anuluj"], ok, RiskLevel.READ_ONLY)
         self._register("health.check", "Centralna diagnostyka", "Sprawdza realny stan głównych komponentów.", "health_monitor", ["sprawdź co nie działa"], ok, RiskLevel.READ_ONLY)
-        self._register("repair.safe_fix", "Plan bezpiecznej naprawy", "Tworzy plan naprawy bez wykonywania zmian.", "setup_assistant", ["napraw siebie"], partial, RiskLevel.READ_ONLY, "self_repair.plan")
+        self._register("repair.safe_fix", "Bezpieczna naprawa", "Wykonuje wyłącznie lokalne, odwracalne sprawdzenia i odświeżenia.", "setup_assistant", ["napraw co możesz"], partial, RiskLevel.READ_ONLY, "self_repair.plan")
         self._register("app.open", "Uruchamianie aplikacji", "Uruchamia skonfigurowaną aplikację z weryfikacją, jeśli możliwa.", "app_connectors", ["odpal Discorda", "odpal Spotify"], partial, RiskLevel.LOW_RISK, "app_connector.launch")
         self._register("app.close", "Zamykanie aplikacji", "Zamykanie aplikacji nie jest zaimplementowane.", "app_connectors", ["zamknij Discorda"], unsupported, RiskLevel.HIGH_RISK)
         self._register("app.check_running", "Status aplikacji", "Sprawdza status znanego konektora aplikacji.", "app_connectors", ["sprawdź status Discord"], partial, RiskLevel.READ_ONLY, "app_connector.status")
@@ -226,11 +199,15 @@ class ArisCore:
         self._register("browser.open_search", "Otwarcie wyszukiwania", "Jawnie otwiera wyszukiwanie w przeglądarce.", "web_search", ["otwórz wyszukiwanie Python"], ok, RiskLevel.LOW_RISK, "browser.open_search")
         self._register("android.status", "Status Android", "Pokazuje realny stan mostów Android.", "android_bridge", ["sprawdź telefon"], self._android_status, RiskLevel.READ_ONLY, "android.status")
         self._register("android.send", "Wysyłanie do Androida", "Dostarcza lub uczciwie kolejkuje przez skonfigurowany most.", "android_bridge", ["wyślij to na telefon"], self._android_status, RiskLevel.LOW_RISK, "android.send_text", requirements=["ntfy, Syncthing, KDE Connect lub ADB"])
+        self._register("android.send_file", "Wysyłanie pliku do Androida", "Wysyła plik wyłącznie przez broker i po wymaganym potwierdzeniu.", "android_bridge", ["wyślij plik na telefon"], self._android_status, RiskLevel.MEDIUM_RISK, "android.send_file", requirements=["Syncthing lub ADB"])
         self._register("plugin.status", "Status pluginów", "Pluginy są obecnie manifest-only.", "plugin_manager", ["pokaż pluginy"], partial, RiskLevel.READ_ONLY, "plugins.health")
         self._register("voice.status", "Status głosu", "Pokazuje konfigurację STT/TTS bez udawania działania.", "voice", ["sprawdź głos"], self._voice_status, RiskLevel.READ_ONLY, "voice.status", requirements=["STT/TTS"])
         self._register("llm.status", "Status LLM", "Pokazuje realny stan Ollama i modeli.", "model_registry", ["sprawdź modele"], self._llm_status, RiskLevel.READ_ONLY)
         self._register("llm.chat", "Rozmowa LLM", "Rozmowa przez skonfigurowany lokalny model.", "legacy_chat_adapter", ["wyjaśnij mi ..."], self._llm_status, RiskLevel.READ_ONLY, requirements=["Ollama i model chat"])
         self._register("brain.plan", "Widoczny plan zadania", "Tworzy plan bez wykonywania jego kroków.", "brain_planner", ["wykonaj złożone zadanie"], partial, RiskLevel.READ_ONLY)
+        self._register("daily.onboarding", "Pomoc na start", "Pokazuje jak zacząć i skonfigurować A.R.I.S.", "daily_onboarding", ["jak zacząć?"], partial, RiskLevel.READ_ONLY)
+        self._register("daily.jobs", "Lista zadań", "Pokazuje uczciwy stan kolejki i brak pełnego Job System.", "daily_jobs", ["pokaż zadania"], partial, RiskLevel.READ_ONLY)
+        self._register("daily.current_activity", "Bieżąca aktywność", "Pokazuje czy jakaś akcja oczekuje na potwierdzenie.", "daily_jobs", ["co teraz robisz?"], partial, RiskLevel.READ_ONLY)
 
     def _register(
         self,
@@ -283,7 +260,18 @@ class ArisCore:
 def _normalize(value: str) -> str:
     text = unicodedata.normalize("NFKD", value.casefold())
     text = "".join(char for char in text if not unicodedata.combining(char)).replace("ł", "l")
-    return " ".join(text.strip(" .,!?:;").split())
+    for char in ".,!?:;":
+        text = text.replace(char, " ")
+    return " ".join(text.split())
+
+
+def _strip_identity_prefix(value: str) -> str:
+    normalized = _normalize(value)
+    for prefix in ["aris", "a.r.i.s.", "jarvis"]:
+        normalized_prefix = _normalize(prefix)
+        if normalized == normalized_prefix or normalized.startswith(normalized_prefix + " "):
+            return value.split(None, 1)[1].lstrip(" ,:") if len(value.split(None, 1)) > 1 else ""
+    return value
 
 
 def _feature_to_core(status: FeatureStatus) -> CoreStatus:
