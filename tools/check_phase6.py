@@ -90,11 +90,11 @@ def _check_registry_and_health(results: list[Phase6Check]) -> None:
             results,
             "phase6_registry_and_health",
             not missing_tools
-            and checks.get("mode_planner", {}).get("status") == FeatureStatus.WORKING.value
-            and checks.get("routines", {}).get("status") == FeatureStatus.WORKING.value
+            and checks.get("mode_planner", {}).get("status") == FeatureStatus.PARTIAL.value
+            and checks.get("routines", {}).get("status") == FeatureStatus.PARTIAL.value
             and checks.get("today_center", {}).get("status") == FeatureStatus.WORKING.value
             and routine_file.exists(),
-            "Phase 6 tools and health checks are registered, and routine storage exists.",
+            "Phase 6 tools are registered; plan-only modes and non-executing routines report PARTIAL.",
             missing_tools=missing_tools,
             health={name: checks.get(name) for name in ["mode_planner", "routines", "today_center"]},
             routine_file=str(routine_file),

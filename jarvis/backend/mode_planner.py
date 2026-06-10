@@ -28,9 +28,9 @@ class ModePlanner:
     def health_check(self) -> HealthCheck:
         return HealthCheck(
             name="mode_planner",
-            status=FeatureStatus.WORKING,
-            message="Mode planners create visible brokered plans only.",
-            details={"modes": ["gaming", "streaming", "focus", "school"], "hidden_automation": False},
+            status=FeatureStatus.PARTIAL,
+            message="Mode planners create visible plans only; they do not execute a complete mode.",
+            details={"modes": ["gaming", "streaming", "focus", "school"], "hidden_automation": False, "executes_now": False},
         )
 
     def plan(self, mode: str) -> ModePlan:
@@ -104,7 +104,7 @@ class ModePlanner:
         tool_name: str | None,
         args: dict[str, Any],
         risk: str,
-        capability_status: str = FeatureStatus.WORKING.value,
+        capability_status: str = FeatureStatus.PARTIAL.value,
         requires_confirmation: bool | None = None,
     ) -> dict[str, Any]:
         if requires_confirmation is None:

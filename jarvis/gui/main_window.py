@@ -508,7 +508,11 @@ class MainWindow(QMainWindow):
             if accepted:
                 result = {
                     "initial": result,
-                    "confirmation": self.runtime.confirm_pending_action(confirmation_kind=kind),
+                    "confirmation": self.runtime.confirm_pending_action(
+                        confirmed=True,
+                        confirmation_kind=kind,
+                        pending_id=str(pending.get("id", "")) or None,
+                    ),
                 }
         self.command_output.setPlainText(json.dumps(result, indent=2, ensure_ascii=False))
         self.render_context_choices(result)

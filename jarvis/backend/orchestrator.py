@@ -419,8 +419,18 @@ class JarvisRuntime:
         result["selected_context"] = {"id": choice_id, "preview": value[:160]}
         return result
 
-    def confirm_pending_action(self, confirmation_kind: str | None = None) -> dict[str, Any]:
-        result = self.action_queue.confirm_pending(confirmation_kind=confirmation_kind)
+    def confirm_pending_action(
+        self,
+        confirmed: bool | None = None,
+        confirmation_kind: str | None = None,
+        pending_id: str | None = None,
+    ) -> dict[str, Any]:
+        if confirmed is not True:
+            result = self.action_queue.cancel_pending(pending_id=pending_id)
+            if confirmed is None and result["status"] == "CANCELLED":
+                result["message"] = "Pending action cancelled because explicit confirmation was missing."
+        else:
+            result = self.action_queue.confirm_pending(confirmation_kind=confirmation_kind, pending_id=pending_id)
         self._update_context_from_queue_result(result)
         return result
 

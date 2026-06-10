@@ -74,7 +74,9 @@ def test_missing_provider_is_honest_and_browser_fallback_does_not_fake_summary(t
     assert result.data["provider"] == "browser_fallback"
     assert result.data["summary_generated"] is False
     assert result.data["results"] == []
-    assert opened
+    assert result.data["browser_opened"] is False
+    assert result.data["suggested_tool"] == "browser.open_search"
+    assert opened == []
 
 
 def test_empty_results_are_reported_without_invention(tmp_path: Path, searxng_url: str) -> None:

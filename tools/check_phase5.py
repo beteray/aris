@@ -5,6 +5,7 @@ import json
 import sys
 import tempfile
 import threading
+from unittest.mock import patch
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -218,8 +219,11 @@ def _check_browser_tools(results: list[Phase5Check]) -> None:
         runtime = create_runtime(root)
         page_url = f"{server_url}/page"
         search = runtime.broker.execute("browser.search", args={"query": "phase five", "limit": 1})
-        page = runtime.broker.execute("browser.page_read", args={"url": page_url, "max_chars": 500})
-        links = runtime.broker.execute("browser.extract_links", args={"url": page_url})
+        with patch("jarvis.internet.page_reader.validate_public_url", side_effect=lambda url: url), patch(
+            "jarvis.tools.browser_research.validate_public_url", side_effect=lambda url: url
+        ):
+            page = runtime.broker.execute("browser.page_read", args={"url": page_url, "max_chars": 500})
+            links = runtime.broker.execute("browser.extract_links", args={"url": page_url})
         research = runtime.broker.execute("browser.research", args={"query": "phase five", "limit": 1})
         _record(
             results,

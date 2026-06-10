@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from jarvis.backend.action_types import ToolExecution
+from jarvis.backend.status import FeatureStatus
 from jarvis.backend.tool_registry import ToolContext
 
 
@@ -33,7 +34,7 @@ def _mode_plan_tool(mode: str, context: ToolContext) -> ToolExecution:
         return ToolExecution.not_configured(str(exc))
     return ToolExecution.success(
         f"{plan.title} prepared.",
-        data={"plan": plan.to_dict()},
+        data={"plan": plan.to_dict(), "capability_status": FeatureStatus.PARTIAL.value},
         verification={"verified": True, "hidden_automation": False, "executes_now": False},
     )
 
@@ -61,7 +62,7 @@ def routines_list_tool(args: dict[str, Any], context: ToolContext) -> ToolExecut
         return ToolExecution.not_configured(str(exc))
     return ToolExecution.success(
         "Routines loaded.",
-        data={"routines": routines, "hidden_automation": False},
+        data={"routines": routines, "hidden_automation": False, "capability_status": FeatureStatus.PARTIAL.value, "execution_available": False},
         verification={"verified": True, "count": len(routines)},
     )
 
@@ -79,7 +80,7 @@ def routines_set_enabled_tool(args: dict[str, Any], context: ToolContext) -> Too
         return ToolExecution.not_configured(str(exc))
     return ToolExecution.success(
         "Routine enabled state updated.",
-        data={"routine": routine.to_dict(), "hidden_automation": False},
+        data={"routine": routine.to_dict(), "hidden_automation": False, "capability_status": FeatureStatus.PARTIAL.value, "execution_available": False},
         verification={"verified": True, "enabled": enabled},
     )
 
@@ -96,7 +97,7 @@ def routines_preview_tool(args: dict[str, Any], context: ToolContext) -> ToolExe
         return ToolExecution.not_configured(str(exc))
     return ToolExecution.success(
         "Routine preview prepared.",
-        data=preview,
+        data={**preview, "capability_status": FeatureStatus.PARTIAL.value, "execution_available": False},
         verification={"verified": True, "will_execute": False},
     )
 

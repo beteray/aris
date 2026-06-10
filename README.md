@@ -517,6 +517,22 @@ co dzisiaj nowego?
 
 Jarvis does not run shell/admin actions in Phase 4. It does not kill processes, modify Windows security, scrape credentials, or perform hidden automation. Android file transfer and phone-screen launch are medium-risk brokered actions. App connectors launch configured local apps only. File manager actions are limited to allowed folders by default, block system/credential locations, require confirmation for risky operations, and use Jarvis local recycle rather than silent permanent deletion.
 
+### Phase 0 Safety And Local Data
+
+- A.R.I.S. is localhost-first. `run_backend.bat` binds to `127.0.0.1`.
+- A non-localhost bind is blocked unless `ARIS_API_TOKEN` is configured. Token protection is minimal; remote access remains unsupported without a secure tunnel and additional hardening.
+- `web.search` never opens external UI. Use the separately brokered `browser.open_search` action when opening a browser is intentional.
+- Page reading blocks loopback, private, link-local, reserved, metadata-service, and non-HTTP(S) addresses, including unsafe redirects.
+- `data/app_registry.json` and `data/app_aliases.json` are machine/user-specific local data. Example files are committed instead.
+- `tools/check_all_safe.py` is a static read-only check. `tools/check_all.py` and runtime checkers may create temporary runtime data, logs, or cache.
+- Runtime action statuses include `SUCCESS`, `NEEDS_CONFIRMATION`, `NOT_CONFIGURED`, `ERROR`, and `BLOCKED`. User-facing workflow results may additionally use `PARTIAL`, `CANCELLED`, and `UNSUPPORTED`.
+
+Because the local registry files were already tracked, `.gitignore` does not untrack them automatically. After reviewing their contents, untrack them without deleting local copies:
+
+```powershell
+git rm --cached data/app_registry.json data/app_aliases.json
+```
+
 ## Troubleshooting
 
 - If the GUI does not start, confirm PySide6 is installed in the active environment.

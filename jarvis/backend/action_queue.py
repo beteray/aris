@@ -103,10 +103,16 @@ class ActionQueue:
         self.logger.action({"event": "queue_run", "simulate": simulate, "result": payload})
         return payload
 
-    def confirm_pending(self, confirmation_kind: str | None = None) -> dict[str, Any]:
+    def confirm_pending(self, confirmation_kind: str | None = None, pending_id: str | None = None) -> dict[str, Any]:
         item = self._pending_confirmation
         if item is None:
             return {"status": "NO_PENDING_CONFIRMATION", "message": "No action is waiting for confirmation."}
+        if pending_id is None or pending_id != item.id:
+            return {
+                "status": "INVALID_PENDING_CONFIRMATION",
+                "message": "A matching pending action id is required for approval.",
+                "pending_confirmation": item.to_dict(),
+            }
         self._pending_confirmation = None
         result = self._run_item(
             item,
@@ -124,8 +130,14 @@ class ActionQueue:
     def pending_confirmation(self) -> QueueItem | None:
         return self._pending_confirmation
 
-    def cancel_pending(self) -> dict[str, Any]:
+    def cancel_pending(self, pending_id: str | None = None) -> dict[str, Any]:
         item = self._pending_confirmation
+        if item is not None and pending_id is not None and pending_id != item.id:
+            return {
+                "status": "INVALID_PENDING_CONFIRMATION",
+                "message": "Pending action id does not match the action waiting for confirmation.",
+                "pending_confirmation": item.to_dict(),
+            }
         self._pending_confirmation = None
         return {
             "status": "CANCELLED" if item is not None else "NOTHING_TO_CANCEL",

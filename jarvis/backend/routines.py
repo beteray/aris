@@ -116,9 +116,9 @@ class RoutineStore:
         enabled = [routine.name for routine in routines if routine.enabled]
         return HealthCheck(
             name="routines",
-            status=FeatureStatus.WORKING,
-            message=f"{len(routines)} visible routine(s) configured; {len(enabled)} enabled.",
-            details={"path": str(self.path), "enabled": enabled},
+            status=FeatureStatus.PARTIAL,
+            message=f"{len(routines)} visible routine(s) configured; execution scheduler is not implemented.",
+            details={"path": str(self.path), "enabled": enabled, "execution_available": False},
         )
 
     def _load(self) -> dict[str, Routine]:

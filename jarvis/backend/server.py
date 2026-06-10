@@ -2,9 +2,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import FastAPI
-from pydantic import BaseModel, Field
+import hmac
+import os
 
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field, StrictBool
+
+from jarvis.backend.api_security import API_TOKEN_ENV, BIND_HOST_ENV, evaluate_bind_safety, is_loopback_host
 from jarvis.backend.orchestrator import JarvisRuntime, create_runtime
 
 
@@ -44,8 +49,9 @@ class CommandRequest(BaseModel):
 
 
 class ConfirmRequest(BaseModel):
-    confirmed: bool = False
+    confirmed: StrictBool | None = None
     confirmation_kind: str | None = None
+    pending_action_id: str | None = None
 
 
 class ModelRouteRequest(BaseModel):
@@ -100,9 +106,39 @@ def get_runtime() -> JarvisRuntime:
 app = FastAPI(title="Jarvis Core Layer", version="1.0.0")
 
 
+@app.middleware("http")
+async def protect_non_local_requests(request: Request, call_next: Any) -> Any:
+    client_host = request.client.host if request.client is not None else ""
+    if client_host and not is_loopback_host(client_host):
+        expected = os.environ.get(API_TOKEN_ENV, "").strip()
+        supplied = request.headers.get("X-ARIS-API-Token", "")
+        if not expected:
+            return JSONResponse(
+                status_code=503,
+                content={"status": "UNSAFE_CONFIG", "message": "Remote API access is blocked; ARIS_API_TOKEN is missing."},
+            )
+        if not hmac.compare_digest(supplied, expected):
+            return JSONResponse(status_code=401, content={"status": "UNAUTHORIZED", "message": "Invalid API token."})
+    return await call_next(request)
+
+
 @app.get("/")
 def root() -> dict[str, str]:
     return {"name": "Jarvis Core Layer for Windows", "phase": "7+improvement-pack"}
+
+
+@app.get("/api/safety")
+def api_safety() -> dict[str, Any]:
+    host = os.environ.get(BIND_HOST_ENV, "127.0.0.1")
+    safety = evaluate_bind_safety(host)
+    return {
+        "host": host,
+        "status": safety.status,
+        "message": safety.message,
+        "allowed": safety.allowed,
+        "token_required": safety.token_required,
+        "remote_access_configured": safety.allowed and not is_loopback_host(host),
+    }
 
 
 @app.get("/health")
@@ -222,7 +258,11 @@ def preview_command(request: ChatRequest) -> dict[str, Any]:
 
 @app.post("/commands/confirm")
 def confirm_command(request: ConfirmRequest) -> dict[str, Any]:
-    return get_runtime().confirm_pending_action(confirmation_kind=request.confirmation_kind)
+    return get_runtime().confirm_pending_action(
+        confirmed=request.confirmed,
+        confirmation_kind=request.confirmation_kind,
+        pending_id=request.pending_action_id,
+    )
 
 
 @app.post("/commands/context-choice/{choice_id}")

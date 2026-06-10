@@ -67,7 +67,7 @@ from jarvis.tools.browser_research import (
     browser_research_tool,
     browser_search_tool,
 )
-from jarvis.tools.web_tools import fact_check_tool, news_summary_tool, research_summary_tool, web_search_tool
+from jarvis.tools.web_tools import browser_open_search_tool, fact_check_tool, news_summary_tool, research_summary_tool, web_search_tool
 from jarvis.tools.coding import (
     coding_check_requirements_tool,
     coding_project_info_tool,
@@ -547,6 +547,15 @@ def register_phase5_tools(registry: ToolRegistry) -> None:
             risk=RiskLevel.MEDIUM_RISK,
             required_mode=PermissionMode.CONTROL,
             handler=screen_screenshot_request_tool,
+        )
+    )
+    registry.register(
+        ToolSpec(
+            name="browser.open_search",
+            description="Open an explicit search query in the default browser.",
+            risk=RiskLevel.LOW_RISK,
+            required_mode=PermissionMode.ASSIST,
+            handler=browser_open_search_tool,
         )
     )
     registry.register(

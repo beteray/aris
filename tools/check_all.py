@@ -18,6 +18,8 @@ def main() -> int:
     if not python.exists():
         print(f"Missing virtualenv Python: {python}")
         return 1
+    print("WARNING: check_all.py is a runtime-writing check suite. It may create logs, cache, and local runtime data.")
+    print("Use tools/check_all_safe.py for static read-only checks.")
     checks = [
         ("Python", [str(python), "--version"]),
         ("check_phase1", [str(python), "tools/check_phase1.py", "--skip-live-ai", "--skip-gui"]),
