@@ -26,7 +26,14 @@ from jarvis.backend.status import FeatureStatus
 
 
 VALID_STATUSES = {status.value for status in FeatureStatus}
-ALLOWED_DUPLICATE_MODULES = {"__init__.py", "aliases.py", "android_bridge.py", "file_manager.py", "macros.py"}
+ALLOWED_DUPLICATE_MODULES = {
+    "__init__.py",
+    "aliases.py",
+    "android_bridge.py",
+    "file_manager.py",
+    "macros.py",
+    "windows_runtime.py",  # backend manager plus broker-facing tool adapter
+}
 
 
 @dataclass

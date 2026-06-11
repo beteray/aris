@@ -940,6 +940,11 @@ def register_windows_runtime_tools(registry: ToolRegistry) -> None:
         runtime_enable_autostart_tool,
         runtime_disable_autostart_tool,
         runtime_package_status_tool,
+        runtime_tray_status_tool,
+        runtime_open_logs_tool,
+        runtime_open_gui_tool,
+        runtime_open_tray_tool,
+        runtime_diagnostics_tool,
     )
     registry.register(ToolSpec("runtime.status", "Collect read-only runtime status.", RiskLevel.READ_ONLY, PermissionMode.SAFE, runtime_status_tool))
     registry.register(ToolSpec("runtime.start", "Start backend server.", RiskLevel.MEDIUM_RISK, PermissionMode.CONTROL, runtime_start_tool))
@@ -950,3 +955,8 @@ def register_windows_runtime_tools(registry: ToolRegistry) -> None:
     registry.register(ToolSpec("runtime.enable_autostart", "Enable autostart shortcut.", RiskLevel.MEDIUM_RISK, PermissionMode.CONTROL, runtime_enable_autostart_tool))
     registry.register(ToolSpec("runtime.disable_autostart", "Disable autostart shortcut.", RiskLevel.MEDIUM_RISK, PermissionMode.CONTROL, runtime_disable_autostart_tool))
     registry.register(ToolSpec("runtime.package_status", "Read packaging status.", RiskLevel.READ_ONLY, PermissionMode.SAFE, runtime_package_status_tool))
+    registry.register(ToolSpec("runtime.tray_status", "Read tray icon status.", RiskLevel.READ_ONLY, PermissionMode.SAFE, runtime_tray_status_tool))
+    registry.register(ToolSpec("runtime.open_logs", "Open runtime logs folder.", RiskLevel.READ_ONLY, PermissionMode.SAFE, runtime_open_logs_tool))
+    registry.register(ToolSpec("runtime.open_gui", "Restore GUI window.", RiskLevel.READ_ONLY, PermissionMode.SAFE, runtime_open_gui_tool))
+    registry.register(ToolSpec("runtime.open_tray", "Read tray integration state.", RiskLevel.READ_ONLY, PermissionMode.SAFE, runtime_open_tray_tool))
+    registry.register(ToolSpec("runtime.diagnostics", "Run runtime diagnostics.", RiskLevel.READ_ONLY, PermissionMode.SAFE, runtime_diagnostics_tool))

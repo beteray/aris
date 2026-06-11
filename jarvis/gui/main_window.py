@@ -58,6 +58,7 @@ class MainWindow(QMainWindow):
         self.model_label = QLabel()
         self.android_label = QLabel()
         self.request_label = QLabel()
+        self.runtime_label = QLabel()
         self.last_action_label = QLabel("Last action: none")
         self.context_choice_buttons: list[QPushButton] = []
 
@@ -99,6 +100,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.model_label)
         layout.addWidget(self.android_label)
         layout.addWidget(self.request_label)
+        layout.addWidget(self.runtime_label)
         layout.addWidget(self.last_action_label)
         layout.addStretch(1)
         stop_button = QPushButton("Emergency Stop")
@@ -387,12 +389,18 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(tab)
         refresh_button = QPushButton("Refresh Actions Log")
         refresh_button.clicked.connect(self.refresh_logs)
+        open_logs_button = QPushButton("Open Runtime Logs Folder")
+        open_logs_button.clicked.connect(self.open_runtime_logs)
+        row = QHBoxLayout()
+        row.addWidget(refresh_button)
+        row.addWidget(open_logs_button)
+        row.addStretch(1)
         self.logs_view = QPlainTextEdit()
         self.logs_view.setReadOnly(True)
         self.errors_view = QPlainTextEdit()
         self.errors_view.setReadOnly(True)
         self.errors_view.setFixedHeight(130)
-        layout.addWidget(refresh_button)
+        layout.addLayout(row)
         layout.addWidget(QLabel("Recent errors"))
         layout.addWidget(self.errors_view)
         layout.addWidget(QLabel("Actions log"))
@@ -737,10 +745,19 @@ class MainWindow(QMainWindow):
             "Emergency: ACTIVE" if self.runtime.broker.state.emergency_stop_active else "Emergency: clear"
         )
         model_runtime = self.runtime.model_runtime.status()
-        self.model_label.setText(f"Model runtime: {model_runtime['state']} / warmup {model_runtime['warmup']['state']}")
+        ollama_status = model_runtime["ollama_server"]["status"]
+        self.model_label.setText(f"Ollama: {ollama_status} / model {model_runtime['state']}")
         self.android_label.setText("Android: odśwież w panelu")
         activity = self.runtime.runtime_activity.status()
         self.request_label.setText(f"Request: {activity['active_request_state']}")
+
+        from jarvis.backend import windows_runtime
+        r_status = windows_runtime.runtime_status()
+        b_running = "Backend: RUNNING" if r_status["backend_running"] else "Backend: STOPPED"
+        a_status = "Autostart: ON" if r_status["autostart_enabled"] else "Autostart: OFF"
+        self.runtime_label.setText(f"{b_running} | {a_status}")
+        self.runtime_label.setToolTip(f"Runtime logs: {r_status['log_path']}")
+
         self.mode_combo.blockSignals(True)
         self.mode_combo.setCurrentText(mode)
         self.mode_combo.blockSignals(False)
@@ -820,6 +837,11 @@ class MainWindow(QMainWindow):
         result = self.runtime.model_registry.test_role("MAIN_CHAT")
         self.ai_models_output.setPlainText(json.dumps(result, indent=2, ensure_ascii=False))
         self.refresh_ai_models()
+
+    def open_runtime_logs(self) -> None:
+        result = self.runtime.aris_core().execute_capability("runtime.open_logs", source="gui")
+        self.record_action_status(result)
+        self.refresh_status_labels()
 
     def refresh_logs(self) -> None:
         path = Path(self.runtime.config.logs_dir) / "actions.jsonl"

@@ -216,6 +216,12 @@ class ArisCore:
             "zatrzymaj aris": ("runtime.stop", {}),
             "pokaz logi aris": ("runtime.logs", {}),
             "status exe": ("runtime.package_status", {}),
+            "otworz tray": ("runtime.open_tray", {}),
+            "uruchom backend": ("runtime.start", {}),
+            "zatrzymaj backend": ("runtime.stop", {}),
+            "zrestartuj backend": ("runtime.restart", {}),
+            "otworz logi": ("runtime.open_logs", {}),
+            "emergency stop": ("core.stop", {}),
         }
         return routes.get(normalized)
 
@@ -280,6 +286,11 @@ class ArisCore:
         self._register("runtime.enable_autostart", "Włączenie autostartu", "Tworzy skrót w folderze Autostart Windows.", "windows_runtime", ["włącz autostart"], ok, RiskLevel.MEDIUM_RISK, "runtime.enable_autostart")
         self._register("runtime.disable_autostart", "Wyłączenie autostartu", "Usuwa skrót z folderu Autostart Windows.", "windows_runtime", ["wyłącz autostart"], ok, RiskLevel.MEDIUM_RISK, "runtime.disable_autostart")
         self._register("runtime.package_status", "Status pakietu", "Pokazuje status paczkowania aplikacji.", "windows_runtime", ["status exe"], partial, RiskLevel.READ_ONLY, "runtime.package_status")
+        self._register("runtime.tray_status", "Status zasobnika", "Pokazuje wykrywalny status GUI; obecność ikony tray nie jest niezależnie weryfikowalna.", "windows_runtime", ["status tray"], partial, RiskLevel.READ_ONLY, "runtime.tray_status")
+        self._register("runtime.open_logs", "Otwarcie logów", "Otwiera folder logów runtime w Eksploratorze Windows.", "windows_runtime", ["otwórz logi"], ok, RiskLevel.READ_ONLY, "runtime.open_logs")
+        self._register("runtime.open_gui", "Status otwarcia GUI", "Raportuje stan GUI; przywracanie okna innego procesu pozostaje częściowe.", "windows_runtime", ["otwórz okno"], partial, RiskLevel.READ_ONLY, "runtime.open_gui")
+        self._register("runtime.open_tray", "Otwarcie zasobnika", "Raportuje stan tray; Windows nie udostępnia bezpiecznego polecenia otwarcia zasobnika.", "windows_runtime", ["otwórz tray"], partial, RiskLevel.READ_ONLY, "runtime.open_tray")
+        self._register("runtime.diagnostics", "Diagnostyka runtime", "Wykonuje diagnostykę stanu procesów runtime.", "windows_runtime", ["diagnostyka runtime"], ok, RiskLevel.READ_ONLY, "runtime.diagnostics")
 
 
     def _register(
@@ -411,4 +422,9 @@ _TOOL_CAPABILITIES = {
     "runtime.enable_autostart": "runtime.enable_autostart",
     "runtime.disable_autostart": "runtime.disable_autostart",
     "runtime.package_status": "runtime.package_status",
+    "runtime.tray_status": "runtime.tray_status",
+    "runtime.open_logs": "runtime.open_logs",
+    "runtime.open_gui": "runtime.open_gui",
+    "runtime.open_tray": "runtime.open_tray",
+    "runtime.diagnostics": "runtime.diagnostics",
 }

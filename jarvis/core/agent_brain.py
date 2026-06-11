@@ -28,7 +28,7 @@ DOMAIN_CAPABILITIES: dict[str, list[str]] = {
     "settings": ["core.status", "brain.plan"],
     "plugin": ["plugin.status", "brain.plan"],
     "chat": ["llm.chat"],
-    "runtime": ["runtime.status", "runtime.autostart_status", "runtime.enable_autostart", "runtime.disable_autostart", "runtime.start", "runtime.stop", "runtime.restart", "runtime.logs", "runtime.package_status", "brain.plan"],
+    "runtime": ["runtime.status", "runtime.tray_status", "runtime.diagnostics", "runtime.open_logs", "runtime.open_gui", "runtime.open_tray", "runtime.autostart_status", "runtime.enable_autostart", "runtime.disable_autostart", "runtime.start", "runtime.stop", "runtime.restart", "runtime.logs", "runtime.package_status", "brain.plan"],
     "unknown": ["brain.plan", "core.help"],
     "mixed": ["brain.plan", "core.help"],
 }

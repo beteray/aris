@@ -580,6 +580,22 @@ This phase implements the foundation for running A.R.I.S. safely and natively on
 * **EXE Packaging**:
   - MSI installer and full EXE packaging are not yet finished. Their status is reported honestly as `PARTIAL` under `runtime.package_status`.
 
+## A.R.I.S. Tray and Runtime UX
+
+Start the GUI and tray with `scripts\start_aris.cmd` or `.\.venv\Scripts\python.exe -m jarvis.app.main`.
+
+The tray menu shows the detected backend PID, GUI state, autostart state, and provides actions for opening A.R.I.S., opening runtime logs, diagnostics, backend lifecycle control, autostart control, emergency stop, and exiting the tray. Backend start/stop/restart and autostart changes route through A.R.I.S. Core and ActionBroker. They require `CONTROL` mode and confirmation; autostart is never enabled silently.
+
+The GUI status area uses cached Ollama runtime state and shows backend/autostart state. Hover the runtime label to see the `logs/runtime` path. The Logs tab can open that folder without dumping large logs into the GUI.
+
+`runtime.open_gui` and `runtime.open_tray` report `PARTIAL` or `NOT_CONFIGURED` outside the in-process tray because Windows does not provide a safe, reliable cross-process focus/open operation here. MSI/EXE packaging remains future work.
+
+Run the focused acceptance checker with:
+
+```powershell
+.\.venv\Scripts\python.exe tools\check_tray_runtime.py
+```
+
 ## A.R.I.S. Responsiveness And Ollama Runtime
 
 Run the GUI with:

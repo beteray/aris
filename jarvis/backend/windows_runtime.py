@@ -9,6 +9,7 @@ from typing import Any
 import psutil
 
 from jarvis.backend.config import project_root
+from jarvis.backend.process_utils import run_process
 
 
 def get_startup_folder() -> Path:
@@ -59,6 +60,21 @@ def runtime_status() -> dict[str, Any]:
         "gui_pid": gui.pid if gui else None,
         "autostart_enabled": autostart_status(),
         "log_path": str(project_root() / "logs" / "runtime"),
+    }
+
+
+def tray_status() -> dict[str, Any]:
+    gui = find_gui_process()
+    return {
+        "status": "PARTIAL" if gui is not None else "NOT_CONFIGURED",
+        "tray_available": None,
+        "gui_running": gui is not None,
+        "gui_pid": gui.pid if gui else None,
+        "message": (
+            "GUI process is running, but tray icon presence cannot be independently verified."
+            if gui is not None
+            else "GUI process is not running, so the A.R.I.S. tray icon is not available."
+        ),
     }
 
 
@@ -149,7 +165,7 @@ def enable_autostart() -> dict[str, Any]:
             f'$Shortcut.WorkingDirectory = "{root}"; '
             f'$Shortcut.Save()'
         )
-        res = subprocess.run(["powershell", "-Command", ps_cmd], capture_output=True, text=True)
+        res = run_process(["powershell", "-Command", ps_cmd])
         if res.returncode != 0:
             return {"status": "FAILED", "message": f"Błąd PowerShell podczas zapisu skrótu: {res.stderr.strip()}"}
         return {"status": "OK", "message": f"Autostart został pomyślnie włączony. Utworzono skrót w: {shortcut_path}."}
@@ -169,6 +185,22 @@ def disable_autostart() -> dict[str, Any]:
         return {"status": "FAILED", "message": f"Błąd usuwania skrótu autostartu: {err}."}
 
 
+def open_logs_folder() -> dict[str, Any]:
+    logs_dir = project_root() / "logs" / "runtime"
+    logs_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        if os.name != "nt":
+            return {
+                "status": "NOT_CONFIGURED",
+                "message": f"Opening the logs folder is supported on Windows only. Log path: {logs_dir}.",
+                "log_path": str(logs_dir),
+            }
+        os.startfile(str(logs_dir))
+        return {"status": "OK", "message": f"Otwarto folder logów: {logs_dir}.", "log_path": str(logs_dir)}
+    except Exception as err:
+        return {"status": "FAILED", "message": f"Nie udało się otworzyć folderu logów: {err}.", "log_path": str(logs_dir)}
+
+
 def package_status() -> dict[str, Any]:
     return {
         "status": "PARTIAL",
@@ -183,7 +215,7 @@ def package_status() -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="A.R.I.S. Windows Runtime Manager")
-    parser.add_argument("action", choices=["status", "start", "stop", "restart", "autostart-status", "enable-autostart", "disable-autostart", "package-status"])
+    parser.add_argument("action", choices=["status", "start", "stop", "restart", "autostart-status", "enable-autostart", "disable-autostart", "package-status", "open-logs", "tray-status", "open-gui", "open-tray", "diagnostics"])
     args = parser.parse_args()
 
     if args.action == "status":
@@ -202,6 +234,20 @@ def main() -> int:
         print(disable_autostart())
     elif args.action == "package-status":
         print(package_status())
+    elif args.action == "open-logs":
+        print(open_logs_folder())
+    elif args.action == "tray-status":
+        print(tray_status())
+    elif args.action == "open-gui":
+        print({
+            "status": "PARTIAL",
+            "message": "This CLI can report GUI state but cannot safely focus an existing GUI window.",
+            **runtime_status(),
+        })
+    elif args.action == "open-tray":
+        print(tray_status())
+    elif args.action == "diagnostics":
+        print(runtime_status())
     return 0
 
 
