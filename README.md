@@ -559,6 +559,27 @@ git rm --cached data/app_registry.json data/app_aliases.json
 - If an app connector reports `NOT_CONFIGURED`, set its executable path or add a fallback command in `application_connectors`.
 - If app launch fails, add a real executable path or command to `data/config.json` under `apps.aliases`.
 
+## A.R.I.S. Windows Runtime Foundation
+
+This phase implements the foundation for running A.R.I.S. safely and natively on Windows:
+
+* **Starting A.R.I.S.**:
+  - Run the GUI with: `scripts\start_aris.cmd`
+  - Run the backend in the background with: `scripts\start_aris.cmd --backend`
+* **Managing Status/Restart/Stop**:
+  - Check current status: `scripts\status_aris.cmd`
+  - Stop the backend server: `scripts\stop_aris.cmd`
+  - Restart the backend server: `scripts\restart_aris.cmd`
+* **Autostart Support**:
+  - Autostart is **disabled** by default to prevent silent persistence.
+  - To inspect the plan for autostart, run the `runtime.enable_autostart` capability, which executes a safe dry-run plan.
+  - Real autostart can be enabled through the safety model, which places a standard Windows Startup folder shortcut (`ARIS.lnk`) pointing to `run_gui.bat`. It does not require administrator privileges.
+  - Autostart is fully reversible and can be disabled through `runtime.disable_autostart`, which removes the shortcut.
+* **Lazy Ollama**:
+  - Ollama is not started automatically at Windows startup unless explicitly configured. Ollama warmup and model startup remain lazy and run in the background only when needed to keep the system fast and lightweight.
+* **EXE Packaging**:
+  - MSI installer and full EXE packaging are not yet finished. Their status is reported honestly as `PARTIAL` under `runtime.package_status`.
+
 ## A.R.I.S. Responsiveness And Ollama Runtime
 
 Run the GUI with:

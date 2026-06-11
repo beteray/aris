@@ -28,6 +28,7 @@ DOMAIN_CAPABILITIES: dict[str, list[str]] = {
     "settings": ["core.status", "brain.plan"],
     "plugin": ["plugin.status", "brain.plan"],
     "chat": ["llm.chat"],
+    "runtime": ["runtime.status", "runtime.autostart_status", "runtime.enable_autostart", "runtime.disable_autostart", "runtime.start", "runtime.stop", "runtime.restart", "runtime.logs", "runtime.package_status", "brain.plan"],
     "unknown": ["brain.plan", "core.help"],
     "mixed": ["brain.plan", "core.help"],
 }
@@ -40,6 +41,7 @@ DOMAIN_GAPS: dict[str, str] = {
     "voice": "Pełny pipeline głosowy nie jest skonfigurowany.",
     "settings": "Zaawansowana zmiana ustawień Windows nie jest zaimplementowana.",
     "plugin": "Nie istnieje bezpieczne API do wykonywania dowolnego kodu pluginów.",
+    "runtime": "Instalator MSI i paczkowanie EXE nie są w pełni zaimplementowane.",
     "unknown": "Brakuje zdolności specyficznej dla tego celu.",
     "mixed": "Cel obejmuje kilka domen i wymaga wyboru pierwszego konkretnego kroku.",
 }
@@ -57,6 +59,7 @@ DOMAIN_KEYWORDS: dict[str, set[str]] = {
     "voice": {"glos", "głos", "mikrofon", "mow", "mów"},
     "settings": {"ustawienia", "windows settings", "konfiguracja systemu"},
     "plugin": {"plugin", "wtyczka", "dodaj zdolnosc", "dodaj zdolność", "naucz sie robic", "naucz się robić"},
+    "runtime": {"runtime", "tlo", "tle", "autostart", "uruchom aris", "zrestartuj aris", "zatrzymaj aris", "logi aris", "exe", "paczkowanie"},
 }
 
 APP_NAMES = ["Discord", "Spotify", "OBS", "VS Code", "Notepad", "Chrome", "Firefox", "Steam"]

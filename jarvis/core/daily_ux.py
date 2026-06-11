@@ -212,6 +212,12 @@ class DailyUxService:
         )
 
     def _components(self) -> list[dict[str, Any]]:
+        from jarvis.backend import windows_runtime
+        runtime_data = windows_runtime.runtime_status()
+        autostart_enabled = runtime_data["autostart_enabled"]
+        backend_running = runtime_data["backend_running"]
+        gui_running = runtime_data["gui_running"]
+
         capabilities = {item.capability_id: item for item in self.core.capabilities.list()}
         bind = evaluate_bind_safety(os.environ.get(BIND_HOST_ENV, "127.0.0.1"))
         recent_errors = self.runtime.health_monitor._recent_errors(limit=5)
@@ -223,6 +229,9 @@ class DailyUxService:
             ("backend_security", "Bezpieczeństwo backendu", _bind_core_status(bind.status), bind.message),
             ("command_router", "Command Router", CoreStatus.OK, "Fast Router i NCU są dostępne."),
             ("action_broker", "Action Broker", CoreStatus.OK, f"Tryb: {self.runtime.broker.state.mode.value}."),
+            ("windows_runtime", "Windows Runtime", CoreStatus.OK, f"Backend: {'aktywny' if backend_running else 'nieaktywny'} (PID: {runtime_data['backend_pid']}), GUI: {'aktywne' if gui_running else 'nieaktywne'} (PID: {runtime_data['gui_pid']})."),
+            ("autostart", "Autostart", CoreStatus.OK if autostart_enabled else CoreStatus.NOT_CONFIGURED, "Włączony (skrót w folderze startowym)." if autostart_enabled else "Wyłączony (brak skrótu)."),
+            ("package_status", "EXE/MSI Paczkowanie", CoreStatus.PARTIAL, "Instalator MSI i paczkowanie EXE nie są zaimplementowane w tej fazie."),
             ("memory", "Pamięć", capabilities["memory.list"].status, "Lokalna pamięć SQLite."),
             ("notes", "Notatki", capabilities["notes.list"].status, "Lokalne notatki SQLite."),
             ("apps", "Automatyzacja aplikacji", capabilities["app.open"].status, "Uruchamianie zależy od konfiguracji i weryfikacji aplikacji."),
@@ -249,6 +258,7 @@ class DailyUxService:
             "gui_responsiveness": gui_runtime,
             "agent_brain": agent_runtime,
             "context_adaptation": agent_runtime["current_inferred_context"],
+            "windows_runtime": runtime_data,
         }
         return [
             {"id": item_id, "name": name, "status": status.value, "message": message, "details": details.get(item_id)}

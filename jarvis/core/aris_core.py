@@ -206,6 +206,16 @@ class ArisCore:
             "status kontekstu": ("agent.context_status", {}),
             "wyjasnij brak zdolnosci": ("agent.explain_gap", {}),
             "co dalej": ("agent.suggest_next_step", {}),
+            "pokaz status runtime": ("runtime.status", {}),
+            "czy aris dziala w tle": ("runtime.status", {}),
+            "czy aris startuje z windowsem": ("runtime.autostart_status", {}),
+            "wlacz autostart": ("runtime.enable_autostart", {}),
+            "wylacz autostart": ("runtime.disable_autostart", {}),
+            "uruchom aris": ("runtime.start", {}),
+            "zrestartuj aris": ("runtime.restart", {}),
+            "zatrzymaj aris": ("runtime.stop", {}),
+            "pokaz logi aris": ("runtime.logs", {}),
+            "status exe": ("runtime.package_status", {}),
         }
         return routes.get(normalized)
 
@@ -261,6 +271,16 @@ class ArisCore:
         self._register("daily.onboarding", "Pomoc na start", "Pokazuje jak zacząć i skonfigurować A.R.I.S.", "daily_onboarding", ["jak zacząć?"], partial, RiskLevel.READ_ONLY)
         self._register("daily.jobs", "Lista zadań", "Pokazuje uczciwy stan kolejki i brak pełnego Job System.", "daily_jobs", ["pokaż zadania"], partial, RiskLevel.READ_ONLY)
         self._register("daily.current_activity", "Bieżąca aktywność", "Pokazuje czy jakaś akcja oczekuje na potwierdzenie.", "daily_jobs", ["co teraz robisz?"], partial, RiskLevel.READ_ONLY)
+        self._register("runtime.status", "Status runtime", "Pokazuje status działania GUI, backendu i autostartu.", "windows_runtime", ["status runtime", "pokaż status runtime"], ok, RiskLevel.READ_ONLY, "runtime.status")
+        self._register("runtime.start", "Uruchomienie backendu", "Uruchamia serwer backendu A.R.I.S. w tle.", "windows_runtime", ["uruchom Aris", "start backend"], ok, RiskLevel.MEDIUM_RISK, "runtime.start")
+        self._register("runtime.stop", "Zatrzymanie backendu", "Zatrzymuje serwer backendu A.R.I.S.", "windows_runtime", ["zatrzymaj Aris", "stop backend"], ok, RiskLevel.MEDIUM_RISK, "runtime.stop")
+        self._register("runtime.restart", "Restart backendu", "Restartuje serwer backendu A.R.I.S.", "windows_runtime", ["zrestartuj Aris", "restart backend"], ok, RiskLevel.MEDIUM_RISK, "runtime.restart")
+        self._register("runtime.logs", "Logi runtime", "Pokazuje ścieżkę do logów runtime A.R.I.S.", "windows_runtime", ["pokaż logi Aris"], ok, RiskLevel.READ_ONLY, "runtime.logs")
+        self._register("runtime.autostart_status", "Status autostartu", "Sprawdza, czy skrót autostartu ARIS istnieje w systemie.", "windows_runtime", ["czy Aris startuje z Windowsem?"], ok, RiskLevel.READ_ONLY, "runtime.autostart_status")
+        self._register("runtime.enable_autostart", "Włączenie autostartu", "Tworzy skrót w folderze Autostart Windows.", "windows_runtime", ["włącz autostart"], ok, RiskLevel.MEDIUM_RISK, "runtime.enable_autostart")
+        self._register("runtime.disable_autostart", "Wyłączenie autostartu", "Usuwa skrót z folderu Autostart Windows.", "windows_runtime", ["wyłącz autostart"], ok, RiskLevel.MEDIUM_RISK, "runtime.disable_autostart")
+        self._register("runtime.package_status", "Status pakietu", "Pokazuje status paczkowania aplikacji.", "windows_runtime", ["status exe"], partial, RiskLevel.READ_ONLY, "runtime.package_status")
+
 
     def _register(
         self,
@@ -382,4 +402,13 @@ _TOOL_CAPABILITIES = {
     "gui.status": "gui.status",
     "gui.active_request": "gui.active_request",
     "gui.cancel_request": "gui.cancel_request",
+    "runtime.status": "runtime.status",
+    "runtime.start": "runtime.start",
+    "runtime.stop": "runtime.stop",
+    "runtime.restart": "runtime.restart",
+    "runtime.logs": "runtime.logs",
+    "runtime.autostart_status": "runtime.autostart_status",
+    "runtime.enable_autostart": "runtime.enable_autostart",
+    "runtime.disable_autostart": "runtime.disable_autostart",
+    "runtime.package_status": "runtime.package_status",
 }

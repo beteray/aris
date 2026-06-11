@@ -96,6 +96,7 @@ from jarvis.tools.register import (
     register_phase7_tools,
     register_responsiveness_tools,
     register_smart_home_tools,
+    register_windows_runtime_tools,
 )
 from jarvis.voice.voice_command_router import VoiceCommandRouter
 from jarvis.voice.voice_input import VoiceInputInterface
@@ -686,6 +687,7 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
     register_responsiveness_tools(tools)
     register_smart_home_tools(tools)
     register_file_tools(tools)
+    register_windows_runtime_tools(tools)
 
     default_mode = PermissionMode.from_value(config.default_mode)
     broker = ActionBroker(

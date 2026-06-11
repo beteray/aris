@@ -927,3 +927,26 @@ def register_file_tools(registry: ToolRegistry) -> None:
             handler=file_permanent_delete_tool,
         )
     )
+
+
+def register_windows_runtime_tools(registry: ToolRegistry) -> None:
+    from jarvis.tools.windows_runtime import (
+        runtime_status_tool,
+        runtime_start_tool,
+        runtime_stop_tool,
+        runtime_restart_tool,
+        runtime_logs_tool,
+        runtime_autostart_status_tool,
+        runtime_enable_autostart_tool,
+        runtime_disable_autostart_tool,
+        runtime_package_status_tool,
+    )
+    registry.register(ToolSpec("runtime.status", "Collect read-only runtime status.", RiskLevel.READ_ONLY, PermissionMode.SAFE, runtime_status_tool))
+    registry.register(ToolSpec("runtime.start", "Start backend server.", RiskLevel.MEDIUM_RISK, PermissionMode.CONTROL, runtime_start_tool))
+    registry.register(ToolSpec("runtime.stop", "Stop backend server.", RiskLevel.MEDIUM_RISK, PermissionMode.CONTROL, runtime_stop_tool))
+    registry.register(ToolSpec("runtime.restart", "Restart backend server.", RiskLevel.MEDIUM_RISK, PermissionMode.CONTROL, runtime_restart_tool))
+    registry.register(ToolSpec("runtime.logs", "Get path to runtime logs.", RiskLevel.READ_ONLY, PermissionMode.SAFE, runtime_logs_tool))
+    registry.register(ToolSpec("runtime.autostart_status", "Read autostart enablement.", RiskLevel.READ_ONLY, PermissionMode.SAFE, runtime_autostart_status_tool))
+    registry.register(ToolSpec("runtime.enable_autostart", "Enable autostart shortcut.", RiskLevel.MEDIUM_RISK, PermissionMode.CONTROL, runtime_enable_autostart_tool))
+    registry.register(ToolSpec("runtime.disable_autostart", "Disable autostart shortcut.", RiskLevel.MEDIUM_RISK, PermissionMode.CONTROL, runtime_disable_autostart_tool))
+    registry.register(ToolSpec("runtime.package_status", "Read packaging status.", RiskLevel.READ_ONLY, PermissionMode.SAFE, runtime_package_status_tool))
