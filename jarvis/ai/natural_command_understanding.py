@@ -619,7 +619,7 @@ class NaturalCommandUnderstanding:
 
         research_query = self._extract_research_query(segment, normalized)
         if research_query is not None:
-            return self._action("research_summary", research_query, RiskLevel.READ_ONLY, "research.summary", {"query": research_query})
+            return self._action("web_research", research_query, RiskLevel.READ_ONLY, "web.research", {"query": research_query})
 
         current_query = self._extract_current_query(segment, normalized)
         if current_query is not None:
@@ -746,6 +746,16 @@ class NaturalCommandUnderstanding:
                 {"path": project_path},
             )
 
+        page_read_url = self._extract_page_read_url(segment, normalized)
+        if page_read_url is not None:
+            return self._action(
+                "web_read_page",
+                page_read_url,
+                RiskLevel.READ_ONLY,
+                "web.read_page",
+                {"url": page_read_url},
+            )
+
         url = self._extract_url(segment)
         if url is not None:
             return self._action("open_url", url, RiskLevel.LOW_RISK, "browser.open_url", {"url": url})
@@ -868,6 +878,12 @@ class NaturalCommandUnderstanding:
             return _clean(segment.split(" ", 2)[2])
         return None
 
+    def _extract_page_read_url(self, segment: str, normalized: str) -> str | None:
+        if not any(marker in normalized for marker in ["przeczytaj", "stresc", "summarize", "read page"]):
+            return None
+        match = re.search(r"https?://[^\s]+", segment, flags=re.IGNORECASE)
+        return _clean(match.group(0)) if match else None
+
     def _extract_news_query(self, segment: str, normalized: str) -> str | None:
         match = re.match(r"^(?:sprawdz\s+)?(?:newsy|news|wiadomosci)\s+(?:o\s+)?(?P<query>.+)$", normalized)
         if match:
@@ -886,6 +902,17 @@ class NaturalCommandUnderstanding:
         return None
 
     def _extract_research_query(self, segment: str, normalized: str) -> str | None:
+        normalized_patterns = [
+            r"^(?:zrob\s+)?research\s+(?:o\s+)?(?P<query>.+)$",
+            r"^znajdz\s+mi\s+(?P<query>.+)\s+w\s+internecie$",
+            r"^sprawdz\s+swieze\s+informacje\s+(?:o\s+)?(?P<query>.+)$",
+            r"^porownaj\s+zrodla\s+(?:o\s+)?(?P<query>.+)$",
+            r"^znajdz\s+rozwiazanie\s+(?:tego\s+)?bledu\s*:?\s*(?P<query>.+)$",
+        ]
+        for pattern in normalized_patterns:
+            match = re.match(pattern, normalized, flags=re.IGNORECASE)
+            if match:
+                return _clean(match.group("query"))
         patterns = [
             r"^(?:znajdz|znajdź)\s+mi\s+informacje\s+o\s+(?P<query>.+)$",
             r"^(?:zbadaj|research)\s+(?P<query>.+)$",
@@ -897,6 +924,8 @@ class NaturalCommandUnderstanding:
         return None
 
     def _extract_current_query(self, segment: str, normalized: str) -> str | None:
+        if normalized in {"czy to jest aktualne", "czy to aktualne", "is this current"}:
+            return None
         markers = {"dzisiaj", "dzisiejszy", "dzisiejsza", "najnowszy", "najnowsze", "aktualny", "aktualna", "aktualne", "obecnie"}
         if any(marker in normalized.split() for marker in markers) and len(normalized.split()) > 2:
             return _clean(segment)

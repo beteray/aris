@@ -43,9 +43,7 @@ class PageReadResult:
 
 def validate_public_url(url: str) -> str:
     parsed = urllib.parse.urlparse(url.strip())
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise ValueError("Only public http/https URLs are allowed.")
-    if parsed.username or parsed.password:
+    if is_obviously_unsafe_url(url):
         raise ValueError("Blocked unsafe/private address.")
     try:
         addresses = {
@@ -61,6 +59,21 @@ def validate_public_url(url: str) -> str:
         if not ip.is_global:
             raise ValueError("Blocked unsafe/private address.")
     return url.strip()
+
+
+def is_obviously_unsafe_url(url: str) -> bool:
+    parsed = urllib.parse.urlparse(url.strip())
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        return True
+    if parsed.username or parsed.password:
+        return True
+    hostname = parsed.hostname.casefold().rstrip(".")
+    if hostname == "localhost" or hostname.endswith((".localhost", ".local", ".internal")):
+        return True
+    try:
+        return not ipaddress.ip_address(hostname.split("%", 1)[0]).is_global
+    except ValueError:
+        return False
 
 
 class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):

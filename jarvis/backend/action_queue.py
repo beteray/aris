@@ -262,7 +262,7 @@ class ActionQueue:
             return self._self_repair_message(result)
         if "notes.list" in tool_names and len(results) == 1:
             return self._notes_message(results[0])
-        if tool_names & {"web.search", "news.summary", "fact_check", "research.summary"} and len(results) == 1:
+        if tool_names & {"web.search", "web.research", "news.summary", "fact_check", "research.summary"} and len(results) == 1:
             return str(results[0].get("message", "Web/Search nie zwrócił odpowiedzi."))
         if "system.status" in tool_names and len(results) == 1:
             return str(results[0].get("message", "Status systemu jest niedostępny."))

@@ -74,6 +74,7 @@ from jarvis.connectors.vscode_connector import VsCodeConnector
 from jarvis.connectors.windows_connector import WindowsConnector
 from jarvis.connectors.windows_settings_connector import WindowsSettingsConnector
 from jarvis.internet.web_search import WebSearchProvider
+from jarvis.internet.research_agent import WebResearchAgent
 from jarvis.smart_home.entity_registry import EntityRegistry
 from jarvis.smart_home.home_assistant_client import HomeAssistantClient
 from jarvis.smart_home.private_vault import PrivateVault
@@ -146,6 +147,7 @@ class JarvisRuntime:
     model_runtime: ModelRuntimeService
     runtime_activity: RuntimeActivity
     web_search: WebSearchProvider
+    web_research: WebResearchAgent
     voice_input: VoiceInputInterface
     voice_output: VoiceOutputInterface
     voice_router: VoiceCommandRouter
@@ -726,6 +728,8 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
     )
     web_search = WebSearchProvider(config)
     context.web_search = web_search
+    web_research = WebResearchAgent(web_search)
+    context.web_research = web_research
     voice_router = VoiceCommandRouter(broker)
     health_monitor = HealthMonitor(
         tool_registry=tools,
@@ -809,6 +813,7 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
         model_runtime=model_runtime,
         runtime_activity=runtime_activity,
         web_search=web_search,
+        web_research=web_research,
         voice_input=voice_input,
         voice_output=voice_output,
         voice_router=voice_router,

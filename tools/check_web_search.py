@@ -83,7 +83,7 @@ def run_web_search_checks(root: Path) -> list[Check]:
             server.shutdown()
             thread.join(timeout=2)
         return [
-            Check("web_tools_registered", {"web.search", "browser.open_search", "news.summary", "fact_check", "research.summary"} <= runtime.tools.names(), {"tools": sorted(runtime.tools.names())}),
+            Check("web_tools_registered", {"web.search", "web.research", "browser.open_search", "news.summary", "fact_check", "research.summary"} <= runtime.tools.names(), {"tools": sorted(runtime.tools.names())}),
             Check("missing_provider_honest", fallback.status.value == "NOT_CONFIGURED" and fallback.data.get("summary_generated") is False and fallback.data.get("browser_opened") is False, fallback.to_dict()),
             Check("news_routes_before_llm", bool(news.actions) and news.actions[0].tool_name == "news.summary", news.to_dict()),
             Check("fact_check_routes_before_llm", bool(fact.actions) and fact.actions[0].tool_name == "fact_check", fact.to_dict()),

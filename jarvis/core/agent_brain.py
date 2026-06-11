@@ -15,7 +15,7 @@ from jarvis.core.result import CoreResult, CoreStatus
 
 DOMAIN_CAPABILITIES: dict[str, list[str]] = {
     "core": ["core.help", "core.status", "health.check", "daily.onboarding"],
-    "web": ["web.search", "browser.open_search", "brain.plan"],
+    "web": ["web.research", "web.search", "web.read_page", "web.rank_sources", "web.freshness_check", "web.open_search_fallback", "brain.plan"],
     "file": ["file.safe_operations", "file.open_folder", "brain.plan"],
     "app_control": ["app.open", "app.check_running", "app.close", "brain.plan"],
     "pc_diagnostics": ["health.check", "core.status", "repair.safe_fix", "brain.plan"],
@@ -63,6 +63,21 @@ DOMAIN_KEYWORDS: dict[str, set[str]] = {
 }
 
 APP_NAMES = ["Discord", "Spotify", "OBS", "VS Code", "Notepad", "Chrome", "Firefox", "Steam"]
+
+DOMAIN_KEYWORDS["web"].update(
+    {
+        "znajdz rozwiazanie",
+        "najnowsze informacje",
+        "porownaj zrodla",
+        "swieze informacje",
+        "czy to jest aktualne",
+        "przeczytaj strone",
+        "stresc strone",
+        "strone",
+        "latest",
+        "current",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -568,7 +583,17 @@ def _missing_context(
         missing.append("Podaj objaw, tekst błędu albo wskaż log do sprawdzenia.")
     if domain == "file" and not target_files and not any(word in normalized for word in ["projekt", "downloads", "pobrane", "wakacji", "zdjec", "zdjęc"]):
         missing.append("Wskaż folder lub zakres plików.")
-    if domain == "web" and len(normalized.split()) < 5 and not target_urls:
+    missing_web_topic = normalized in {
+        "zrob research",
+        "research",
+        "znajdz mi",
+        "sprawdz w internecie",
+        "sprawdz swieze informacje",
+        "porownaj zrodla",
+        "czy to jest aktualne",
+        "znajdz rozwiazanie tego bledu",
+    }
+    if domain == "web" and missing_web_topic and not target_urls:
         missing.append("Podaj temat researchu lub pytanie.")
     if domain in {"unknown", "mixed"} and intent_type in {"action", "planning"}:
         missing.append("Wybierz pierwszy konkretny rezultat, od którego mam zacząć.")

@@ -235,7 +235,7 @@ class DailyUxService:
             ("memory", "Pamięć", capabilities["memory.list"].status, "Lokalna pamięć SQLite."),
             ("notes", "Notatki", capabilities["notes.list"].status, "Lokalne notatki SQLite."),
             ("apps", "Automatyzacja aplikacji", capabilities["app.open"].status, "Uruchamianie zależy od konfiguracji i weryfikacji aplikacji."),
-            ("web_search", "Web/Search", capabilities["web.search"].status, "Wymaga skonfigurowanego SearXNG."),
+            ("web_search", "Web Research/Search", capabilities["web.research"].status, "Research wymaga skonfigurowanego SearXNG i zwraca tylko rzeczywiste źródła."),
             ("android", "Android", capabilities["android.status"].status, "Brak dostawcy oznacza brak dostarczenia."),
             ("voice", "Voice", capabilities["voice.status"].status, "STT/TTS nie są udawane."),
             ("llm", "LLM/Ollama", capabilities["llm.status"].status, "Stan runtime modelu."),

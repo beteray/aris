@@ -490,6 +490,22 @@ Verify it with:
 
 Without SearXNG, Jarvis can only open a browser search fallback. It does not claim to have read those results and must not invent current news.
 
+## A.R.I.S. Web Research Agent
+
+`web.research` plans a query, searches through configured SearXNG, ranks returned sources, safely reads public pages, and returns a structured summary with real source URLs and citations. It never invents sources. A completed result is `OK` only when at least one returned public page was actually read; search-only or partly failed collection is `PARTIAL`.
+
+Without SearXNG, research returns `NOT_CONFIGURED` with setup guidance. `web.open_search_fallback` is a separate, explicit visible-browser action and never counts as completed research.
+
+Page reads use the existing SSRF protections. Loopback, private, link-local, reserved, credential-bearing, non-HTTP(S), and unsafe redirect targets are blocked. Freshness phrases such as `dzisiaj`, `najnowsze`, `aktualne`, `latest`, and `current` prefer dated recent sources; unknown publication dates remain explicitly unknown.
+
+Source quality labels are conservative: `official`, `reputable`, `community`, `unknown`, or `low_quality`. Current summaries are deterministic extracts from returned search snippets or safely fetched page text; deep semantic synthesis and a large crawler are not implemented.
+
+Run the focused checker with:
+
+```powershell
+.\.venv\Scripts\python.exe tools\check_web_research_agent.py
+```
+
 Daily manual test:
 
 ```text

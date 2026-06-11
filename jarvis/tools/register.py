@@ -68,6 +68,13 @@ from jarvis.tools.browser_research import (
     browser_search_tool,
 )
 from jarvis.tools.web_tools import browser_open_search_tool, fact_check_tool, news_summary_tool, research_summary_tool, web_search_tool
+from jarvis.tools.web_research import (
+    web_freshness_check_tool,
+    web_open_search_fallback_tool,
+    web_rank_sources_tool,
+    web_read_page_tool,
+    web_research_tool,
+)
 from jarvis.tools.coding import (
     coding_check_requirements_tool,
     coding_project_info_tool,
@@ -548,6 +555,10 @@ def register_phase5_tools(registry: ToolRegistry) -> None:
         ("browser.extract_links", "Extract links from an explicit http/https page URL.", browser_extract_links_tool),
         ("browser.research", "Collect search results through configured SearXNG.", browser_research_tool),
         ("web.search", "Search current information through SearXNG or an honest browser fallback.", web_search_tool),
+        ("web.research", "Run source-based research through configured SearXNG and safe public page reads.", web_research_tool),
+        ("web.read_page", "Read an explicit public http/https page with SSRF protection.", web_read_page_tool),
+        ("web.rank_sources", "Rank supplied sources without fetching them.", web_rank_sources_tool),
+        ("web.freshness_check", "Detect freshness requirements and report known source dates.", web_freshness_check_tool),
         ("news.summary", "Collect and summarize current news only from returned search results.", news_summary_tool),
         ("fact_check", "Collect current sources for a fact check without inventing a verdict.", fact_check_tool),
         ("research.summary", "Collect current research sources through configured search.", research_summary_tool),
@@ -582,6 +593,15 @@ def register_phase5_tools(registry: ToolRegistry) -> None:
             risk=RiskLevel.LOW_RISK,
             required_mode=PermissionMode.ASSIST,
             handler=browser_open_search_tool,
+        )
+    )
+    registry.register(
+        ToolSpec(
+            name="web.open_search_fallback",
+            description="Explicitly open a visible browser search without claiming research.",
+            risk=RiskLevel.LOW_RISK,
+            required_mode=PermissionMode.ASSIST,
+            handler=web_open_search_fallback_tool,
         )
     )
     registry.register(

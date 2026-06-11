@@ -45,6 +45,7 @@ class ToolContext:
     broker: Any | None = None
     health_monitor: Any | None = None
     web_search: Any | None = None
+    web_research: Any | None = None
 
 
 ToolHandler = Callable[[dict[str, Any], ToolContext], ToolExecution]

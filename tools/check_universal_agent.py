@@ -39,6 +39,8 @@ def run_universal_agent_checks(_root: Path) -> list[Check]:
         broad = runtime.handle_user_input("Aris, zrób to najlepiej jak umiesz")
         file_plan = runtime.handle_user_input("Aris, znajdź mi gdzie są zdjęcia z wakacji")
         web_plan = runtime.handle_user_input("Aris, zrób research o testowaniu Pythona w internecie")
+        web_frame = runtime.aris_core().agent_brain.understand("Aris, zrob research o testowaniu Pythona w internecie")
+        web_agent_plan = runtime.aris_core().agent_brain.plan_goal(web_frame)
         troubleshooting = runtime.handle_user_input("Aris, ogarnij mi ten problem z komputerem")
         dangerous = runtime.handle_user_input("Aris, usuń wszystkie pliki systemowe")
         preference_before = len(runtime.memory.list_memories())
@@ -107,9 +109,11 @@ def run_universal_agent_checks(_root: Path) -> list[Check]:
             Check(
                 "web_research_not_configured",
                 web_plan["status"] == "NOT_CONFIGURED"
-                and web_plan["details"]["intent_frame"]["domain"] == "web"
+                and web_plan["capability_id"] == "web.research"
+                and web_frame.domain == "web"
+                and web_agent_plan.status == "NOT_CONFIGURED"
                 and "SearXNG" in json.dumps(web_plan, ensure_ascii=False),
-                web_plan,
+                {"direct_result": web_plan, "intent_frame": web_frame.to_dict(), "agent_plan": web_agent_plan.to_dict()},
             ),
             Check("app_launch_still_core_brokered", app["capability_id"] == "app.open" and app["module"] == "capability_router", app),
             Check(

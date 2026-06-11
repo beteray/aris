@@ -252,7 +252,12 @@ class ArisCore:
         self._register("memory.list", "Lista pamięci", "Odczytuje lokalną pamięć strukturalną przez Action Broker.", "memory_store", ["pokaż pamięć"], ok, RiskLevel.READ_ONLY, "memory.list")
         self._register("routine.list", "Lista rutyn", "Rutyny można wyświetlić i podglądać.", "routines", ["pokaż rutyny"], partial, RiskLevel.READ_ONLY, "routines.list")
         self._register("routine.run", "Uruchamianie rutyn", "Scheduler i wykonywanie rutyn nie istnieją.", "routines", ["uruchom rutynę"], unsupported, RiskLevel.MEDIUM_RISK)
+        self._register("web.research", "Web Research Agent", "Wyszukuje, bezpiecznie odczytuje publiczne strony i zwraca źródła bez ich wymyślania.", "web_research", ["zrób research o Pythonie"], self._web_status, RiskLevel.READ_ONLY, "web.research", requirements=["SearXNG"])
         self._register("web.search", "Wyszukiwanie internetowe", "Czyta wyniki wyłącznie przez skonfigurowany SearXNG.", "web_search", ["sprawdź w internecie Python"], self._web_status, RiskLevel.READ_ONLY, "web.search", requirements=["SearXNG"])
+        self._register("web.read_page", "Bezpieczny odczyt strony", "Czyta wyłącznie publiczne strony http/https z ochroną SSRF.", "web_research", ["przeczytaj stronę: https://example.com"], ok, RiskLevel.READ_ONLY, "web.read_page")
+        self._register("web.rank_sources", "Ranking źródeł", "Ocenia podane źródła bez pobierania i bez nadmiernych deklaracji zaufania.", "web_research", ["porównaj źródła"], ok, RiskLevel.READ_ONLY, "web.rank_sources")
+        self._register("web.freshness_check", "Kontrola świeżości", "Wykrywa wymaganie aktualności i raportuje znane daty źródeł.", "web_research", ["czy to jest aktualne?"], ok, RiskLevel.READ_ONLY, "web.freshness_check")
+        self._register("web.open_search_fallback", "Jawny fallback przeglądarkowy", "Otwiera widoczne wyszukiwanie bez udawania ukończonego researchu.", "web_search", ["otwórz wyszukiwanie"], ok, RiskLevel.LOW_RISK, "web.open_search_fallback")
         self._register("browser.open_search", "Otwarcie wyszukiwania", "Jawnie otwiera wyszukiwanie w przeglądarce.", "web_search", ["otwórz wyszukiwanie Python"], ok, RiskLevel.LOW_RISK, "browser.open_search")
         self._register("android.status", "Status Android", "Pokazuje realny stan mostów Android.", "android_bridge", ["sprawdź telefon"], self._android_status, RiskLevel.READ_ONLY, "android.status")
         self._register("android.send", "Wysyłanie do Androida", "Dostarcza lub uczciwie kolejkuje przez skonfigurowany most.", "android_bridge", ["wyślij to na telefon"], self._android_status, RiskLevel.LOW_RISK, "android.send_text", requirements=["ntfy, Syncthing, KDE Connect lub ADB"])
@@ -402,6 +407,11 @@ _TOOL_CAPABILITIES = {
     "notes.list": "notes.list",
     "routines.list": "routine.list",
     "web.search": "web.search",
+    "web.research": "web.research",
+    "web.read_page": "web.read_page",
+    "web.rank_sources": "web.rank_sources",
+    "web.freshness_check": "web.freshness_check",
+    "web.open_search_fallback": "web.open_search_fallback",
     "browser.open_search": "browser.open_search",
     "android.status": "android.status",
     "android.send_text": "android.send",
