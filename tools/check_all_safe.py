@@ -30,6 +30,10 @@ def main() -> int:
         root / "jarvis" / "tools" / "web_tools.py",
         root / "jarvis" / "tools" / "web_research.py",
         root / "tools" / "check_web_research_agent.py",
+        root / "tools" / "check_live_web_research.py",
+        root / "tests" / "test_searxng_provider.py",
+        root / "docs" / "SEARXNG_SETUP.md",
+        root / "scripts" / "check_searxng.cmd",
         root / "data" / "app_registry.example.json",
         root / "data" / "app_aliases.example.json",
     ]

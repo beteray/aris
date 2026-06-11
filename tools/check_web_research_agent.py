@@ -42,6 +42,10 @@ def run_web_research_checks(root: Path) -> list[Check]:
             "web.read_page",
             "web.rank_sources",
             "web.freshness_check",
+            "web.provider_status",
+            "web.searxng_status",
+            "web.live_smoke_test",
+            "web.setup_instructions",
             "web.open_search_fallback",
         }
         capabilities = {item.capability_id for item in runtime.aris_core().capabilities.list()}

@@ -468,7 +468,7 @@ Commands that map to configured tools run through the Action Broker. Recognized 
 
 ## Configure Web Search
 
-Recommended provider: a local or trusted SearXNG instance. Set `SEARXNG_URL` or configure `web_search.searxng_url` in `data/config.json`:
+Recommended provider: a local or trusted SearXNG instance. Set `ARIS_SEARXNG_URL` or configure `web_search.searxng_url` in `data/config.json`. The legacy `SEARXNG_URL` variable remains supported:
 
 ```json
 {
@@ -486,7 +486,10 @@ Verify it with:
 
 ```bat
 .\.venv\Scripts\python.exe tools\check_web_search.py
+.\.venv\Scripts\python.exe tools\check_live_web_research.py
 ```
+
+The live checker reports `SKIPPED_LIVE` when no endpoint is configured. A configured endpoint must answer a real JSON search and produce real public source URLs and citations to pass live verification. See `docs/SEARXNG_SETUP.md`.
 
 Without SearXNG, Jarvis can only open a browser search fallback. It does not claim to have read those results and must not invent current news.
 

@@ -116,7 +116,7 @@ class DailyUxService:
                 "start_commands": ["pokaż status", "co możesz zrobić?", "sprawdź co nie działa"],
                 "configuration": {
                     "ollama": "docs/OLLAMA_SETUP.md",
-                    "web_search": "Skonfiguruj SearXNG, potem uruchom tools/check_web_search.py.",
+                    "web_search": "Skonfiguruj SearXNG, potem uruchom tools/check_live_web_research.py.",
                     "android": "docs/ANDROID_SETUP.md",
                     "voice": "NOT_CONFIGURED",
                     "remote_access": "NOT_READY",
@@ -224,6 +224,7 @@ class DailyUxService:
         model_runtime = self.runtime.model_runtime.status()
         gui_runtime = self.runtime.runtime_activity.status()
         agent_runtime = self.core.agent_brain.status()
+        web_provider = self.runtime.web_search.provider_status(probe=False)
         definitions = [
             ("core", "A.R.I.S. Core", CoreStatus.OK, "Centralny entrypoint działa."),
             ("backend_security", "Bezpieczeństwo backendu", _bind_core_status(bind.status), bind.message),
@@ -235,7 +236,15 @@ class DailyUxService:
             ("memory", "Pamięć", capabilities["memory.list"].status, "Lokalna pamięć SQLite."),
             ("notes", "Notatki", capabilities["notes.list"].status, "Lokalne notatki SQLite."),
             ("apps", "Automatyzacja aplikacji", capabilities["app.open"].status, "Uruchamianie zależy od konfiguracji i weryfikacji aplikacji."),
-            ("web_search", "Web Research/Search", capabilities["web.research"].status, "Research wymaga skonfigurowanego SearXNG i zwraca tylko rzeczywiste źródła."),
+            (
+                "web_search",
+                "Web Research/Search",
+                capabilities["web.research"].status,
+                (
+                    f"SearXNG: {web_provider['status']}; endpoint: "
+                    f"{web_provider['url'] or 'NOT_CONFIGURED'}; live probe uruchamia jawne polecenie."
+                ),
+            ),
             ("android", "Android", capabilities["android.status"].status, "Brak dostawcy oznacza brak dostarczenia."),
             ("voice", "Voice", capabilities["voice.status"].status, "STT/TTS nie są udawane."),
             ("llm", "LLM/Ollama", capabilities["llm.status"].status, "Stan runtime modelu."),
@@ -258,6 +267,7 @@ class DailyUxService:
             "gui_responsiveness": gui_runtime,
             "agent_brain": agent_runtime,
             "context_adaptation": agent_runtime["current_inferred_context"],
+            "web_search": web_provider,
             "windows_runtime": runtime_data,
         }
         return [

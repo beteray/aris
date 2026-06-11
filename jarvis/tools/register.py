@@ -70,10 +70,14 @@ from jarvis.tools.browser_research import (
 from jarvis.tools.web_tools import browser_open_search_tool, fact_check_tool, news_summary_tool, research_summary_tool, web_search_tool
 from jarvis.tools.web_research import (
     web_freshness_check_tool,
+    web_live_smoke_test_tool,
     web_open_search_fallback_tool,
+    web_provider_status_tool,
     web_rank_sources_tool,
     web_read_page_tool,
     web_research_tool,
+    web_searxng_status_tool,
+    web_setup_instructions_tool,
 )
 from jarvis.tools.coding import (
     coding_check_requirements_tool,
@@ -559,6 +563,10 @@ def register_phase5_tools(registry: ToolRegistry) -> None:
         ("web.read_page", "Read an explicit public http/https page with SSRF protection.", web_read_page_tool),
         ("web.rank_sources", "Rank supplied sources without fetching them.", web_rank_sources_tool),
         ("web.freshness_check", "Detect freshness requirements and report known source dates.", web_freshness_check_tool),
+        ("web.provider_status", "Probe the configured web research provider.", web_provider_status_tool),
+        ("web.searxng_status", "Probe the configured SearXNG endpoint.", web_searxng_status_tool),
+        ("web.live_smoke_test", "Run an explicit live SearXNG and research smoke test.", web_live_smoke_test_tool),
+        ("web.setup_instructions", "Show SearXNG setup instructions without changing the system.", web_setup_instructions_tool),
         ("news.summary", "Collect and summarize current news only from returned search results.", news_summary_tool),
         ("fact_check", "Collect current sources for a fact check without inventing a verdict.", fact_check_tool),
         ("research.summary", "Collect current research sources through configured search.", research_summary_tool),

@@ -37,6 +37,7 @@ def main() -> int:
         ("check_release", [str(python), "tools/check_release.py"]),
         ("check_web_search", [str(python), "tools/check_web_search.py"]),
         ("check_web_research_agent", [str(python), "tools/check_web_research_agent.py"]),
+        ("check_live_web_research", [str(python), "tools/check_live_web_research.py"]),
         ("check_runtime_smoke", [str(python), "tools/check_runtime_smoke.py"]),
         ("audit_project", [str(python), "tools/audit_project.py"]),
         ("pip check", [str(python), "-m", "pip", "check"]),

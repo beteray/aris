@@ -117,8 +117,95 @@ def web_open_search_fallback_tool(args: dict[str, Any], context: ToolContext) ->
     return browser_open_search_tool(args, context)
 
 
+def web_provider_status_tool(args: dict[str, Any], context: ToolContext) -> ToolExecution:
+    provider = _provider(context)
+    status = provider.provider_status(probe=bool(args.get("probe", True)))
+    if status["status"] == "NOT_CONFIGURED":
+        return ToolExecution.not_configured("SearXNG is not configured.", data=status)
+    if status["status"] == "FAILED":
+        return ToolExecution.error("Configured SearXNG is not reachable.", data=status)
+    if status["status"] == "PARTIAL":
+        return ToolExecution(
+            status=ActionStatus.PARTIAL,
+            message="SearXNG is configured but has not been verified by a successful search.",
+            data=status,
+            verification={"verified": False, "network_used": bool(args.get("probe", True))},
+        )
+    return ToolExecution.success(
+        "SearXNG responded to a real JSON search request.",
+        data=status,
+        verification={"verified": True, "network_used": True, "response_time_ms": status["response_time_ms"]},
+    )
+
+
+def web_searxng_status_tool(args: dict[str, Any], context: ToolContext) -> ToolExecution:
+    return web_provider_status_tool(args, context)
+
+
+def web_setup_instructions_tool(args: dict[str, Any], context: ToolContext) -> ToolExecution:
+    del args
+    status = _provider(context).provider_status(probe=False)
+    return ToolExecution.success(
+        "SearXNG setup instructions prepared. No install or configuration change was executed.",
+        data={
+            "current_status": status,
+            "preferred_environment_variable": "ARIS_SEARXNG_URL",
+            "legacy_environment_variable": "SEARXNG_URL",
+            "project_config": {"web_search": {"provider": "searxng", "searxng_url": "http://127.0.0.1:8080"}},
+            "verify_command": r".\.venv\Scripts\python.exe tools\check_live_web_research.py",
+            "documentation": "docs/SEARXNG_SETUP.md",
+            "will_execute": False,
+        },
+        verification={"verified": True, "network_used": False, "configuration_changed": False},
+    )
+
+
+def web_live_smoke_test_tool(args: dict[str, Any], context: ToolContext) -> ToolExecution:
+    query = str(args.get("query", "Python official documentation")).strip() or "Python official documentation"
+    provider = _provider(context)
+    provider_status = provider.provider_status(probe=True, query=query)
+    if provider_status["status"] == "NOT_CONFIGURED":
+        return ToolExecution.not_configured(
+            "Live web research skipped because SearXNG is not configured.",
+            data={"live_status": "SKIPPED_LIVE", "provider": provider_status, "sources": [], "citations": []},
+        )
+    if provider_status["status"] == "FAILED":
+        return ToolExecution.error(
+            "Live web research failed because configured SearXNG did not respond.",
+            data={"live_status": "FAILED", "provider": provider_status, "sources": [], "citations": []},
+        )
+    agent = _agent(context)
+    result = agent.research(agent.create_request(query, max_sources=3, require_citations=True))
+    payload = result.to_dict()
+    sources = [item for item in payload.get("sources", []) if str(item.get("url", "")).startswith(("http://", "https://"))]
+    citations = [item for item in payload.get("citations", []) if str(item.get("url", "")).startswith(("http://", "https://"))]
+    data = {
+        "live_status": "PASS" if sources and citations else "PARTIAL",
+        "provider": provider_status,
+        "research": payload,
+        "sources": sources,
+        "citations": citations,
+    }
+    if not sources or not citations:
+        return ToolExecution(
+            status=ActionStatus.PARTIAL,
+            message="SearXNG responded, but live research did not verify both readable sources and citations.",
+            data=data,
+            verification={"verified": False, "network_used": True},
+        )
+    return ToolExecution.success(
+        "Live web research verified SearXNG, real source URLs, and citations.",
+        data=data,
+        verification={"verified": True, "network_used": True, "source_count": len(sources), "citation_count": len(citations)},
+    )
+
+
 def _agent(context: ToolContext) -> WebResearchAgent:
     if context.web_research is not None:
         return context.web_research
     provider = context.web_search if context.web_search is not None else WebSearchProvider(context.config)
     return WebResearchAgent(provider)
+
+
+def _provider(context: ToolContext) -> WebSearchProvider:
+    return context.web_search if context.web_search is not None else WebSearchProvider(context.config)

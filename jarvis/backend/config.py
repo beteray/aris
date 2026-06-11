@@ -251,9 +251,22 @@ class JarvisConfig:
     @property
     def searxng_url(self) -> str:
         return os.environ.get(
-            "SEARXNG_URL",
-            str(self.raw.get("web_search", {}).get("searxng_url", "")),
+            "ARIS_SEARXNG_URL",
+            os.environ.get(
+                "SEARXNG_URL",
+                str(self.raw.get("web_search", {}).get("searxng_url", "")),
+            ),
         ).rstrip("/")
+
+    @property
+    def searxng_config_source(self) -> str:
+        if os.environ.get("ARIS_SEARXNG_URL"):
+            return "ARIS_SEARXNG_URL"
+        if os.environ.get("SEARXNG_URL"):
+            return "SEARXNG_URL"
+        if str(self.raw.get("web_search", {}).get("searxng_url", "")).strip():
+            return "data/config.json"
+        return "none"
 
     @property
     def search_provider(self) -> str:

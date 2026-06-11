@@ -204,6 +204,13 @@ class ArisCore:
             "status gui": ("gui.status", {}),
             "anuluj aktywne zadanie": ("gui.cancel_request", {}),
             "status kontekstu": ("agent.context_status", {}),
+            "status internetu": ("web.provider_status", {}),
+            "status researchu": ("web.provider_status", {}),
+            "czy web research dziala": ("web.provider_status", {}),
+            "skonfiguruj wyszukiwanie": ("web.setup_instructions", {}),
+            "jak uruchomic searxng": ("web.setup_instructions", {}),
+            "zrob live test researchu": ("web.live_smoke_test", {}),
+            "sprawdz czy searxng dziala": ("web.searxng_status", {}),
             "wyjasnij brak zdolnosci": ("agent.explain_gap", {}),
             "co dalej": ("agent.suggest_next_step", {}),
             "pokaz status runtime": ("runtime.status", {}),
@@ -257,6 +264,10 @@ class ArisCore:
         self._register("web.read_page", "Bezpieczny odczyt strony", "Czyta wyłącznie publiczne strony http/https z ochroną SSRF.", "web_research", ["przeczytaj stronę: https://example.com"], ok, RiskLevel.READ_ONLY, "web.read_page")
         self._register("web.rank_sources", "Ranking źródeł", "Ocenia podane źródła bez pobierania i bez nadmiernych deklaracji zaufania.", "web_research", ["porównaj źródła"], ok, RiskLevel.READ_ONLY, "web.rank_sources")
         self._register("web.freshness_check", "Kontrola świeżości", "Wykrywa wymaganie aktualności i raportuje znane daty źródeł.", "web_research", ["czy to jest aktualne?"], ok, RiskLevel.READ_ONLY, "web.freshness_check")
+        self._register("web.provider_status", "Status providera web", "Jawnie sprawdza konfigurację i dostępność providera researchu.", "web_search", ["status internetu"], self._web_status, RiskLevel.READ_ONLY, "web.provider_status", requirements=["SearXNG"])
+        self._register("web.searxng_status", "Status SearXNG", "Wykonuje kontrolowany probe skonfigurowanego endpointu SearXNG.", "web_search", ["sprawdź czy SearXNG działa"], self._web_status, RiskLevel.READ_ONLY, "web.searxng_status", requirements=["SearXNG"])
+        self._register("web.live_smoke_test", "Live test web research", "Weryfikuje realną odpowiedź SearXNG, źródła i cytowania.", "web_research", ["zrób live test researchu"], self._web_status, RiskLevel.READ_ONLY, "web.live_smoke_test", requirements=["SearXNG i dostęp do publicznych źródeł"])
+        self._register("web.setup_instructions", "Konfiguracja SearXNG", "Pokazuje instrukcje konfiguracji bez instalowania i zmiany ustawień.", "web_search", ["jak uruchomić SearXNG"], ok, RiskLevel.READ_ONLY, "web.setup_instructions")
         self._register("web.open_search_fallback", "Jawny fallback przeglądarkowy", "Otwiera widoczne wyszukiwanie bez udawania ukończonego researchu.", "web_search", ["otwórz wyszukiwanie"], ok, RiskLevel.LOW_RISK, "web.open_search_fallback")
         self._register("browser.open_search", "Otwarcie wyszukiwania", "Jawnie otwiera wyszukiwanie w przeglądarce.", "web_search", ["otwórz wyszukiwanie Python"], ok, RiskLevel.LOW_RISK, "browser.open_search")
         self._register("android.status", "Status Android", "Pokazuje realny stan mostów Android.", "android_bridge", ["sprawdź telefon"], self._android_status, RiskLevel.READ_ONLY, "android.status")
@@ -411,6 +422,10 @@ _TOOL_CAPABILITIES = {
     "web.read_page": "web.read_page",
     "web.rank_sources": "web.rank_sources",
     "web.freshness_check": "web.freshness_check",
+    "web.provider_status": "web.provider_status",
+    "web.searxng_status": "web.searxng_status",
+    "web.live_smoke_test": "web.live_smoke_test",
+    "web.setup_instructions": "web.setup_instructions",
     "web.open_search_fallback": "web.open_search_fallback",
     "browser.open_search": "browser.open_search",
     "android.status": "android.status",
