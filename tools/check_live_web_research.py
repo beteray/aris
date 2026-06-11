@@ -12,6 +12,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from jarvis.backend.action_types import ActionStatus
 from jarvis.backend.orchestrator import create_runtime
+from jarvis.internet.page_reader import is_obviously_unsafe_url
 
 
 def run_live_web_research(root: Path, query: str = "Python official documentation") -> dict[str, Any]:
@@ -25,6 +26,11 @@ def run_live_web_research(root: Path, query: str = "Python official documentatio
             "provider": provider,
             "sources": [],
             "citations": [],
+            "setup_steps": [
+                r'CMD: set "ARIS_SEARXNG_URL=http://127.0.0.1:8080"',
+                r'PowerShell: $env:ARIS_SEARXNG_URL = "http://127.0.0.1:8080"',
+                r"Verify: .\.venv\Scripts\python.exe tools\check_live_web_research.py",
+            ],
         }
     if provider["status"] == "FAILED":
         return {
@@ -41,11 +47,11 @@ def run_live_web_research(root: Path, query: str = "Python official documentatio
     citations = result.data.get("citations", [])
     real_sources = [
         item for item in sources
-        if isinstance(item, dict) and str(item.get("url", "")).startswith(("http://", "https://"))
+        if isinstance(item, dict) and not is_obviously_unsafe_url(str(item.get("url", "")))
     ]
     real_citations = [
         item for item in citations
-        if isinstance(item, dict) and str(item.get("url", "")).startswith(("http://", "https://"))
+        if isinstance(item, dict) and not is_obviously_unsafe_url(str(item.get("url", "")))
     ]
     passed = result.status == ActionStatus.SUCCESS and bool(real_sources) and bool(real_citations)
     return {
@@ -76,6 +82,8 @@ def main() -> int:
         print(f"Reachable: {provider['reachable']} | Response: {provider['response_time_ms']} ms")
         print(f"Sources: {len(payload['sources'])} | Citations: {len(payload['citations'])}")
         print(f"Next step: {provider['suggested_next_step']}")
+        for step in payload.get("setup_steps", []):
+            print(step)
     return 0 if payload["overall_status"] == "PASS" else 1
 
 

@@ -250,12 +250,10 @@ class JarvisConfig:
 
     @property
     def searxng_url(self) -> str:
-        return os.environ.get(
-            "ARIS_SEARXNG_URL",
-            os.environ.get(
-                "SEARXNG_URL",
-                str(self.raw.get("web_search", {}).get("searxng_url", "")),
-            ),
+        return (
+            os.environ.get("ARIS_SEARXNG_URL")
+            or os.environ.get("SEARXNG_URL")
+            or str(self.raw.get("web_search", {}).get("searxng_url", ""))
         ).rstrip("/")
 
     @property

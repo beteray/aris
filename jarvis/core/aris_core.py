@@ -211,6 +211,13 @@ class ArisCore:
             "jak uruchomic searxng": ("web.setup_instructions", {}),
             "zrob live test researchu": ("web.live_smoke_test", {}),
             "sprawdz czy searxng dziala": ("web.searxng_status", {}),
+            "jak skonfigurowac searxng": ("web.setup_searxng_help", {}),
+            "skonfiguruj web research": ("web.setup_searxng_help", {}),
+            "sprawdz searxng": ("web.check_searxng", {}),
+            "czy internet dziala w a r i s": ("web.check_searxng", {}),
+            "czy internet dziala w aris": ("web.check_searxng", {}),
+            "czemu web research nie dziala": ("web.check_searxng", {}),
+            "ustaw provider researchu": ("web.setup_searxng_help", {}),
             "wyjasnij brak zdolnosci": ("agent.explain_gap", {}),
             "co dalej": ("agent.suggest_next_step", {}),
             "pokaz status runtime": ("runtime.status", {}),
@@ -268,6 +275,10 @@ class ArisCore:
         self._register("web.searxng_status", "Status SearXNG", "Wykonuje kontrolowany probe skonfigurowanego endpointu SearXNG.", "web_search", ["sprawdź czy SearXNG działa"], self._web_status, RiskLevel.READ_ONLY, "web.searxng_status", requirements=["SearXNG"])
         self._register("web.live_smoke_test", "Live test web research", "Weryfikuje realną odpowiedź SearXNG, źródła i cytowania.", "web_research", ["zrób live test researchu"], self._web_status, RiskLevel.READ_ONLY, "web.live_smoke_test", requirements=["SearXNG i dostęp do publicznych źródeł"])
         self._register("web.setup_instructions", "Konfiguracja SearXNG", "Pokazuje instrukcje konfiguracji bez instalowania i zmiany ustawień.", "web_search", ["jak uruchomić SearXNG"], ok, RiskLevel.READ_ONLY, "web.setup_instructions")
+        self._register("web.setup_searxng_help", "Pomoc konfiguracji SearXNG", "Pokazuje bezpieczną lokalną ścieżkę konfiguracji bez trwałych zmian.", "web_search", ["jak skonfigurować SearXNG"], ok, RiskLevel.READ_ONLY, "web.setup_searxng_help")
+        self._register("web.check_searxng", "Sprawdzenie SearXNG", "Wykonuje jawny probe skonfigurowanego endpointu SearXNG.", "web_search", ["sprawdź SearXNG"], self._web_status, RiskLevel.READ_ONLY, "web.check_searxng", requirements=["SearXNG"])
+        self._register("web.live_research_verify", "Weryfikacja live researchu", "Weryfikuje realne publiczne źródła i cytowania bez ich wymyślania.", "web_research", ["zrób live test researchu"], self._web_status, RiskLevel.READ_ONLY, "web.live_research_verify", requirements=["SearXNG i dostęp do publicznych źródeł"])
+        self._register("web.provider_config_status", "Status konfiguracji providera", "Pokazuje źródło konfiguracji bez wykonywania żądania sieciowego.", "web_search", ["pokaż konfigurację researchu"], self._web_status, RiskLevel.READ_ONLY, "web.provider_config_status", requirements=["SearXNG"])
         self._register("web.open_search_fallback", "Jawny fallback przeglądarkowy", "Otwiera widoczne wyszukiwanie bez udawania ukończonego researchu.", "web_search", ["otwórz wyszukiwanie"], ok, RiskLevel.LOW_RISK, "web.open_search_fallback")
         self._register("browser.open_search", "Otwarcie wyszukiwania", "Jawnie otwiera wyszukiwanie w przeglądarce.", "web_search", ["otwórz wyszukiwanie Python"], ok, RiskLevel.LOW_RISK, "browser.open_search")
         self._register("android.status", "Status Android", "Pokazuje realny stan mostów Android.", "android_bridge", ["sprawdź telefon"], self._android_status, RiskLevel.READ_ONLY, "android.status")
@@ -426,6 +437,10 @@ _TOOL_CAPABILITIES = {
     "web.searxng_status": "web.searxng_status",
     "web.live_smoke_test": "web.live_smoke_test",
     "web.setup_instructions": "web.setup_instructions",
+    "web.setup_searxng_help": "web.setup_searxng_help",
+    "web.check_searxng": "web.check_searxng",
+    "web.live_research_verify": "web.live_research_verify",
+    "web.provider_config_status": "web.provider_config_status",
     "web.open_search_fallback": "web.open_search_fallback",
     "browser.open_search": "browser.open_search",
     "android.status": "android.status",

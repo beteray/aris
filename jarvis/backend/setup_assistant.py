@@ -73,6 +73,8 @@ class SetupAssistant:
             "provider": "searxng" if self.config.search_provider == "searxng" and self.config.searxng_url else "browser_fallback",
             "browser_fallback_available": True,
             "test_command": f'"{sys.executable}" tools/check_live_web_research.py',
+            "setup_check_command": f'"{sys.executable}" tools/check_searxng_setup.py',
+            "session_helper": r"call scripts\setup_searxng_env.cmd --apply-session",
             "example_config": {"web_search": {"provider": "searxng", "searxng_url": "http://127.0.0.1:8080"}},
             "preferred_environment_variable": "ARIS_SEARXNG_URL",
             "message": "Configured but not live-tested." if self.config.searxng_url else "SearXNG is not configured.",

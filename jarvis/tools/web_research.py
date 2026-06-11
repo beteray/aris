@@ -142,6 +142,11 @@ def web_searxng_status_tool(args: dict[str, Any], context: ToolContext) -> ToolE
     return web_provider_status_tool(args, context)
 
 
+def web_provider_config_status_tool(args: dict[str, Any], context: ToolContext) -> ToolExecution:
+    passive_args = {**args, "probe": False}
+    return web_provider_status_tool(passive_args, context)
+
+
 def web_setup_instructions_tool(args: dict[str, Any], context: ToolContext) -> ToolExecution:
     del args
     status = _provider(context).provider_status(probe=False)
@@ -152,9 +157,14 @@ def web_setup_instructions_tool(args: dict[str, Any], context: ToolContext) -> T
             "preferred_environment_variable": "ARIS_SEARXNG_URL",
             "legacy_environment_variable": "SEARXNG_URL",
             "project_config": {"web_search": {"provider": "searxng", "searxng_url": "http://127.0.0.1:8080"}},
+            "current_cmd_session": 'set "ARIS_SEARXNG_URL=http://127.0.0.1:8080"',
+            "current_powershell_session": '$env:ARIS_SEARXNG_URL = "http://127.0.0.1:8080"',
+            "session_helper": r"call scripts\setup_searxng_env.cmd --apply-session",
             "verify_command": r".\.venv\Scripts\python.exe tools\check_live_web_research.py",
             "documentation": "docs/SEARXNG_SETUP.md",
             "will_execute": False,
+            "changes_system": False,
+            "installs_docker": False,
         },
         verification={"verified": True, "network_used": False, "configuration_changed": False},
     )
@@ -177,16 +187,27 @@ def web_live_smoke_test_tool(args: dict[str, Any], context: ToolContext) -> Tool
     agent = _agent(context)
     result = agent.research(agent.create_request(query, max_sources=3, require_citations=True))
     payload = result.to_dict()
-    sources = [item for item in payload.get("sources", []) if str(item.get("url", "")).startswith(("http://", "https://"))]
-    citations = [item for item in payload.get("citations", []) if str(item.get("url", "")).startswith(("http://", "https://"))]
+    sources = [
+        item
+        for item in payload.get("sources", [])
+        if item.get("used_in_answer") and not is_obviously_unsafe_url(str(item.get("url", "")))
+    ]
+    citations = [
+        item
+        for item in payload.get("citations", [])
+        if not is_obviously_unsafe_url(str(item.get("url", "")))
+    ]
+    research_status = str(payload.get("status", "FAILED"))
     data = {
-        "live_status": "PASS" if sources and citations else "PARTIAL",
+        "live_status": "PASS" if sources and citations and research_status in {"OK", "PARTIAL"} else "PARTIAL",
         "provider": provider_status,
         "research": payload,
+        "research_status": research_status,
+        "research_errors": payload.get("errors", []),
         "sources": sources,
         "citations": citations,
     }
-    if not sources or not citations:
+    if not sources or not citations or research_status not in {"OK", "PARTIAL"}:
         return ToolExecution(
             status=ActionStatus.PARTIAL,
             message="SearXNG responded, but live research did not verify both readable sources and citations.",
@@ -194,7 +215,7 @@ def web_live_smoke_test_tool(args: dict[str, Any], context: ToolContext) -> Tool
             verification={"verified": False, "network_used": True},
         )
     return ToolExecution.success(
-        "Live web research verified SearXNG, real source URLs, and citations.",
+        f"Live web research verified SearXNG, real public source URLs, and citations; research status: {research_status}.",
         data=data,
         verification={"verified": True, "network_used": True, "source_count": len(sources), "citation_count": len(citations)},
     )

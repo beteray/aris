@@ -15,7 +15,7 @@ from jarvis.core.result import CoreResult, CoreStatus
 
 DOMAIN_CAPABILITIES: dict[str, list[str]] = {
     "core": ["core.help", "core.status", "health.check", "daily.onboarding"],
-    "web": ["web.research", "web.search", "web.provider_status", "web.searxng_status", "web.live_smoke_test", "web.setup_instructions", "web.read_page", "web.rank_sources", "web.freshness_check", "web.open_search_fallback", "brain.plan"],
+    "web": ["web.research", "web.search", "web.provider_status", "web.searxng_status", "web.live_smoke_test", "web.setup_instructions", "web.setup_searxng_help", "web.check_searxng", "web.live_research_verify", "web.provider_config_status", "web.read_page", "web.rank_sources", "web.freshness_check", "web.open_search_fallback", "brain.plan"],
     "file": ["file.safe_operations", "file.open_folder", "brain.plan"],
     "app_control": ["app.open", "app.check_running", "app.close", "brain.plan"],
     "pc_diagnostics": ["health.check", "core.status", "repair.safe_fix", "brain.plan"],

@@ -69,6 +69,14 @@ def test_aris_environment_variable_has_precedence(tmp_path: Path, monkeypatch: p
     assert config.searxng_config_source == "ARIS_SEARXNG_URL"
 
 
+def test_empty_environment_variables_fall_back_to_project_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ARIS_SEARXNG_URL", "")
+    monkeypatch.setenv("SEARXNG_URL", "")
+    config = JarvisConfig(tmp_path, {"web_search": {"searxng_url": "http://127.0.0.1:8080"}})
+    assert config.searxng_url == "http://127.0.0.1:8080"
+    assert config.searxng_config_source == "data/config.json"
+
+
 def test_missing_provider_is_honest_and_live_checker_skips(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("ARIS_SEARXNG_URL", raising=False)
     monkeypatch.delenv("SEARXNG_URL", raising=False)
@@ -170,3 +178,16 @@ def test_live_smoke_pass_requires_real_source_urls_and_citations(tmp_path: Path)
     assert result.data["live_status"] == "PASS"
     assert result.data["sources"][0]["url"] == "https://docs.python.org/3/"
     assert result.data["citations"][0]["url"] == "https://docs.python.org/3/"
+
+
+def test_live_smoke_never_accepts_private_result_as_source_or_citation(tmp_path: Path) -> None:
+    runtime = _runtime(tmp_path, "http://127.0.0.1:8080")
+    runtime.web_search.search = lambda query, limit=None: [  # type: ignore[method-assign]
+        SearchResult(title="Internal", url="http://127.0.0.1/private", snippet="Do not cite.")
+    ]
+    runtime.web_search._record_test("WORKING", "")
+    result = runtime.broker.execute("web.live_research_verify", args={"query": "private result"})
+    assert result.status == ActionStatus.PARTIAL
+    assert result.data["sources"] == []
+    assert result.data["citations"] == []
+    assert result.data["live_status"] == "PARTIAL"

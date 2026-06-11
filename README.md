@@ -485,11 +485,13 @@ Recommended provider: a local or trusted SearXNG instance. Set `ARIS_SEARXNG_URL
 Verify it with:
 
 ```bat
+call scripts\setup_searxng_env.cmd --apply-session
+.\.venv\Scripts\python.exe tools\check_searxng_setup.py
 .\.venv\Scripts\python.exe tools\check_web_search.py
 .\.venv\Scripts\python.exe tools\check_live_web_research.py
 ```
 
-The live checker reports `SKIPPED_LIVE` when no endpoint is configured. A configured endpoint must answer a real JSON search and produce real public source URLs and citations to pass live verification. See `docs/SEARXNG_SETUP.md`.
+The setup helper changes only the current CMD session. It does not install Docker, start a service, persist configuration, or change the firewall. The live checker reports `SKIPPED_LIVE` when no endpoint is configured. A configured endpoint must answer a real JSON search and produce real public source URLs and citations to pass live verification. See `docs/SEARXNG_SETUP.md`.
 
 Without SearXNG, Jarvis can only open a browser search fallback. It does not claim to have read those results and must not invent current news.
 
