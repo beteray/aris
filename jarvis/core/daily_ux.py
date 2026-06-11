@@ -217,6 +217,7 @@ class DailyUxService:
         recent_errors = self.runtime.health_monitor._recent_errors(limit=5)
         model_runtime = self.runtime.model_runtime.status()
         gui_runtime = self.runtime.runtime_activity.status()
+        agent_runtime = self.core.agent_brain.status()
         definitions = [
             ("core", "A.R.I.S. Core", CoreStatus.OK, "Centralny entrypoint działa."),
             ("backend_security", "Bezpieczeństwo backendu", _bind_core_status(bind.status), bind.message),
@@ -231,6 +232,8 @@ class DailyUxService:
             ("llm", "LLM/Ollama", capabilities["llm.status"].status, "Stan runtime modelu."),
             ("ollama_runtime", "Ollama startup/warmup", capabilities["model.status"].status, model_runtime["message"]),
             ("gui_responsiveness", "Responsywność GUI", capabilities["gui.status"].status, f"Aktywne żądanie: {gui_runtime['active_request_state']}."),
+            ("agent_brain", "Universal Agent Brain", capabilities["agent.understand_intent"].status, "IntentFrame i dopasowanie Capability Registry są dostępne."),
+            ("context_adaptation", "Adaptacja kontekstu", capabilities["agent.context_status"].status, f"Kontekst: {agent_runtime['current_inferred_context']['inferred_context']}."),
             ("routines", "Rutyny", capabilities["routine.list"].status, "Lista i preview bez wykonawcy."),
             ("plugins", "Pluginy", capabilities["plugin.status"].status, "Manifesty bez wykonywalnego kodu pluginów."),
             (
@@ -244,6 +247,8 @@ class DailyUxService:
             "recent_errors": recent_errors,
             "ollama_runtime": model_runtime,
             "gui_responsiveness": gui_runtime,
+            "agent_brain": agent_runtime,
+            "context_adaptation": agent_runtime["current_inferred_context"],
         }
         return [
             {"id": item_id, "name": name, "status": status.value, "message": message, "details": details.get(item_id)}

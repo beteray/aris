@@ -5,6 +5,7 @@ from typing import Any
 
 from jarvis.backend.permissions import RiskLevel, confirmation_for_risk
 from jarvis.backend.status import FeatureStatus
+from jarvis.core.agent_brain import AgentBrain
 from jarvis.core.brain import BrainPlanner
 from jarvis.core.capability_registry import Capability, CapabilityRegistry
 from jarvis.core.daily_ux import DailyUxService
@@ -20,11 +21,13 @@ class ArisCore:
         self.capabilities = CapabilityRegistry()
         self.brain = BrainPlanner(runtime)
         self._register_capabilities()
+        self.agent_brain = AgentBrain(runtime, self.capabilities)
         self.daily = DailyUxService(runtime, self)
 
     def refresh_capabilities(self) -> None:
         self.capabilities = CapabilityRegistry()
         self._register_capabilities()
+        self.agent_brain.capability_registry = self.capabilities
 
     def handle_user_input(
         self,
@@ -59,7 +62,11 @@ class ArisCore:
             ).to_dict()
 
         parsed = self.runtime.ncu.parse(clean)
-        if parsed.actions or parsed.clarification_needed or parsed.goal == "emergency_stop":
+        broad_clarification = parsed.clarification_needed and any(
+            marker in normalized
+            for marker in ["nie wiem co", "co moge zrobic z", "co mozesz zrobic z", "najlepiej jak umiesz"]
+        )
+        if (parsed.actions or parsed.clarification_needed or parsed.goal == "emergency_stop") and not broad_clarification:
             raw = self.runtime.handle_natural_command(clean)
             return normalize_result(
                 raw,
@@ -69,8 +76,9 @@ class ArisCore:
                 include_debug=include_debug,
             ).to_dict()
 
-        if self.runtime._looks_action_like(clean):
-            return self.brain.plan_request(clean, context, self.capabilities.to_dict()).to_dict()
+        agent_result = self.agent_brain.handle_fallback(clean, source=clean_source, context=context)
+        if agent_result is not None:
+            return agent_result.to_dict()
 
         raw = self.runtime.handle_chat(clean)
         return normalize_result(
@@ -115,6 +123,30 @@ class ArisCore:
             return self.daily.jobs(source).to_dict()
         if capability_id == "daily.current_activity":
             return self.daily.jobs(source, current_only=True).to_dict()
+        if capability_id == "agent.understand_intent":
+            return self.agent_brain.understand_result(
+                str(arguments.get("text") or arguments.get("goal") or self.runtime.context_stack.get("last_user_command") or ""),
+                source,
+                arguments.get("context"),
+            ).to_dict()
+        if capability_id == "agent.plan_goal":
+            return self.agent_brain.plan_result(
+                str(arguments.get("text") or arguments.get("goal") or self.runtime.context_stack.get("last_user_command") or ""),
+                source,
+                arguments.get("context"),
+            ).to_dict()
+        if capability_id == "agent.match_capabilities":
+            return self.agent_brain.match_result(
+                str(arguments.get("text") or arguments.get("goal") or self.runtime.context_stack.get("last_user_command") or ""),
+                source,
+                arguments.get("context"),
+            ).to_dict()
+        if capability_id == "agent.explain_gap":
+            return self.agent_brain.gap_result(source).to_dict()
+        if capability_id == "agent.suggest_next_step":
+            return self.agent_brain.suggestion_result(source).to_dict()
+        if capability_id == "agent.context_status":
+            return self.agent_brain.context_result(source).to_dict()
         if capability_id == "core.stop":
             raw = self.runtime.broker.trigger_emergency_stop(source=f"aris_core:{source}").to_dict()
         elif capability_id == "core.cancel":
@@ -171,6 +203,9 @@ class ArisCore:
             "rozgrzej model": ("model.warmup", {}),
             "status gui": ("gui.status", {}),
             "anuluj aktywne zadanie": ("gui.cancel_request", {}),
+            "status kontekstu": ("agent.context_status", {}),
+            "wyjasnij brak zdolnosci": ("agent.explain_gap", {}),
+            "co dalej": ("agent.suggest_next_step", {}),
         }
         return routes.get(normalized)
 
@@ -216,6 +251,12 @@ class ArisCore:
         self._register("gui.status", "Status responsywności GUI", "Pokazuje cache'owany stan responsywności i aktywnego żądania.", "gui_runtime", ["status GUI"], ok, RiskLevel.READ_ONLY, "gui.status")
         self._register("gui.active_request", "Aktywne żądanie GUI", "Pokazuje aktywne żądanie czatu bez oczekiwania na jego wynik.", "gui_runtime", ["co teraz robisz?"], ok, RiskLevel.READ_ONLY, "gui.active_request")
         self._register("gui.cancel_request", "Anulowanie oczekiwania GUI", "Anuluje oczekiwanie i ignoruje późny wynik; transport Ollama może zakończyć się w tle.", "gui_runtime", ["anuluj aktywne zadanie"], partial, RiskLevel.READ_ONLY, "gui.cancel_request")
+        self._register("agent.understand_intent", "Rozumienie celu", "Buduje deterministyczny IntentFrame bez wykonywania akcji.", "agent_brain", ["zrozum mój cel"], ok, RiskLevel.READ_ONLY)
+        self._register("agent.plan_goal", "Plan celu", "Tworzy widoczny AgentPlan oparty na realnych zdolnościach.", "agent_brain", ["zaplanuj ten cel"], partial, RiskLevel.READ_ONLY)
+        self._register("agent.match_capabilities", "Dopasowanie zdolności", "Dopasowuje wyłącznie realne wpisy Capability Registry.", "agent_brain", ["co możesz zrobić z tym zadaniem?"], ok, RiskLevel.READ_ONLY)
+        self._register("agent.explain_gap", "Wyjaśnienie braku zdolności", "Wyjaśnia brakujące zdolności i konfigurację bez fake success.", "agent_brain", ["wyjaśnij brak zdolności"], ok, RiskLevel.READ_ONLY)
+        self._register("agent.suggest_next_step", "Następny krok", "Sugeruje najlepszy widoczny następny krok.", "agent_brain", ["co dalej?"], ok, RiskLevel.READ_ONLY)
+        self._register("agent.context_status", "Kontekst adaptacyjny", "Pokazuje podstawowy, jawnie wywnioskowany kontekst.", "agent_brain", ["status kontekstu"], partial, RiskLevel.READ_ONLY)
         self._register("brain.plan", "Widoczny plan zadania", "Tworzy plan bez wykonywania jego kroków.", "brain_planner", ["wykonaj złożone zadanie"], partial, RiskLevel.READ_ONLY)
         self._register("daily.onboarding", "Pomoc na start", "Pokazuje jak zacząć i skonfigurować A.R.I.S.", "daily_onboarding", ["jak zacząć?"], partial, RiskLevel.READ_ONLY)
         self._register("daily.jobs", "Lista zadań", "Pokazuje uczciwy stan kolejki i brak pełnego Job System.", "daily_jobs", ["pokaż zadania"], partial, RiskLevel.READ_ONLY)

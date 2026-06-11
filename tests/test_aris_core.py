@@ -17,7 +17,7 @@ def test_core_unknown_action_returns_visible_plan_without_execution(tmp_path: Pa
     runtime = create_runtime(tmp_path)
     result = runtime.handle_user_input("wykonaj nieznaną złożoną automatyzację", source="api")
     assert result["status"] == "PARTIAL"
-    assert result["module"] == "brain_planner"
+    assert result["module"] == "agent_brain"
     assert result["details"]["executes_now"] is False
 
 
