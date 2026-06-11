@@ -165,6 +165,12 @@ class ArisCore:
             "jak zaczac": ("daily.onboarding", {}),
             "jak cie skonfigurowac": ("daily.onboarding", {"configuration_focus": True}),
             "otworz folder projektu": ("file.open_folder", {"path": "project"}),
+            "sprawdz modele": ("model.status", {}),
+            "status modelu": ("model.status", {}),
+            "uruchom ollama": ("model.start_ollama", {}),
+            "rozgrzej model": ("model.warmup", {}),
+            "status gui": ("gui.status", {}),
+            "anuluj aktywne zadanie": ("gui.cancel_request", {}),
         }
         return routes.get(normalized)
 
@@ -204,6 +210,12 @@ class ArisCore:
         self._register("voice.status", "Status głosu", "Pokazuje konfigurację STT/TTS bez udawania działania.", "voice", ["sprawdź głos"], self._voice_status, RiskLevel.READ_ONLY, "voice.status", requirements=["STT/TTS"])
         self._register("llm.status", "Status LLM", "Pokazuje realny stan Ollama i modeli.", "model_registry", ["sprawdź modele"], self._llm_status, RiskLevel.READ_ONLY)
         self._register("llm.chat", "Rozmowa LLM", "Rozmowa przez skonfigurowany lokalny model.", "legacy_chat_adapter", ["wyjaśnij mi ..."], self._llm_status, RiskLevel.READ_ONLY, requirements=["Ollama i model chat"])
+        self._register("model.status", "Status runtime modeli", "Pokazuje cache'owany stan serwera Ollama i warmup bez blokowania GUI.", "model_runtime", ["status modelu"], self._model_runtime_status, RiskLevel.READ_ONLY, "model.status")
+        self._register("model.start_ollama", "Start lokalnego Ollama", "Planuje lokalny start ollama serve w tle, bez pobierania modeli.", "model_runtime", ["uruchom Ollama"], self._model_start_status, RiskLevel.LOW_RISK, "model.start_ollama")
+        self._register("model.warmup", "Warmup modeli", "Planuje warmup zainstalowanych modeli FAST_COMMAND i MAIN_CHAT w tle.", "model_runtime", ["rozgrzej model"], self._model_runtime_status, RiskLevel.LOW_RISK, "model.warmup")
+        self._register("gui.status", "Status responsywności GUI", "Pokazuje cache'owany stan responsywności i aktywnego żądania.", "gui_runtime", ["status GUI"], ok, RiskLevel.READ_ONLY, "gui.status")
+        self._register("gui.active_request", "Aktywne żądanie GUI", "Pokazuje aktywne żądanie czatu bez oczekiwania na jego wynik.", "gui_runtime", ["co teraz robisz?"], ok, RiskLevel.READ_ONLY, "gui.active_request")
+        self._register("gui.cancel_request", "Anulowanie oczekiwania GUI", "Anuluje oczekiwanie i ignoruje późny wynik; transport Ollama może zakończyć się w tle.", "gui_runtime", ["anuluj aktywne zadanie"], partial, RiskLevel.READ_ONLY, "gui.cancel_request")
         self._register("brain.plan", "Widoczny plan zadania", "Tworzy plan bez wykonywania jego kroków.", "brain_planner", ["wykonaj złożone zadanie"], partial, RiskLevel.READ_ONLY)
         self._register("daily.onboarding", "Pomoc na start", "Pokazuje jak zacząć i skonfigurować A.R.I.S.", "daily_onboarding", ["jak zacząć?"], partial, RiskLevel.READ_ONLY)
         self._register("daily.jobs", "Lista zadań", "Pokazuje uczciwy stan kolejki i brak pełnego Job System.", "daily_jobs", ["pokaż zadania"], partial, RiskLevel.READ_ONLY)
@@ -253,6 +265,21 @@ class ArisCore:
         if state == "READY":
             return CoreStatus.OK
         if state == "ERROR":
+            return CoreStatus.FAILED
+        if state == "NOT_CONFIGURED":
+            return CoreStatus.NOT_CONFIGURED
+        return CoreStatus.PARTIAL
+
+    def _model_runtime_status(self) -> CoreStatus:
+        return self._llm_status()
+
+    def _model_start_status(self) -> CoreStatus:
+        status = self.runtime.model_runtime.status()
+        if status["ollama_server"]["status"] == FeatureStatus.WORKING.value:
+            return CoreStatus.OK
+        if not status["ollama_server"]["executable_detected"]:
+            return CoreStatus.NOT_CONFIGURED
+        if status["state"] == "ERROR":
             return CoreStatus.FAILED
         return CoreStatus.PARTIAL
 
@@ -308,4 +335,10 @@ _TOOL_CAPABILITIES = {
     "android.send_text": "android.send",
     "plugins.health": "plugin.status",
     "voice.status": "voice.status",
+    "model.status": "model.status",
+    "model.start_ollama": "model.start_ollama",
+    "model.warmup": "model.warmup",
+    "gui.status": "gui.status",
+    "gui.active_request": "gui.active_request",
+    "gui.cancel_request": "gui.cancel_request",
 }

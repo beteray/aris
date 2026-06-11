@@ -45,6 +45,7 @@ from jarvis.backend.mode_planner import ModePlanner
 from jarvis.backend.permissions import PermissionMode
 from jarvis.backend.plugin_manager import PluginManager
 from jarvis.backend.routines import RoutineStore
+from jarvis.backend.runtime_activity import RuntimeActivity
 from jarvis.backend.setup_assistant import SetupAssistant
 from jarvis.backend.simulation_engine import SimulationEngine
 from jarvis.backend.tool_registry import ToolContext, ToolRegistry
@@ -93,6 +94,7 @@ from jarvis.tools.register import (
     register_phase5_tools,
     register_phase6_tools,
     register_phase7_tools,
+    register_responsiveness_tools,
     register_smart_home_tools,
 )
 from jarvis.voice.voice_command_router import VoiceCommandRouter
@@ -141,6 +143,7 @@ class JarvisRuntime:
     vision_smoke: VisionSmokeClient
     ai_workflows: AIWorkflowStatus
     model_runtime: ModelRuntimeService
+    runtime_activity: RuntimeActivity
     web_search: WebSearchProvider
     voice_input: VoiceInputInterface
     voice_output: VoiceOutputInterface
@@ -633,6 +636,7 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
         windows_connector.bind_app_discovery(app_discovery)
     today_center = TodayCenter(config=config, memory=memory, connectors=connectors, android_bridge=android_bridge)
     setup_assistant = SetupAssistant(config=config, connectors=connectors, app_discovery=app_discovery)
+    runtime_activity = RuntimeActivity()
 
     plugins = PluginManager(config.root_dir / "jarvis" / "plugins", state_path=config.data_dir / "plugins.json", logger=logger)
     plugins.load()
@@ -668,6 +672,7 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
         next_best_step=next_best_step,
         setup_assistant=setup_assistant,
         smart_home=smart_home,
+        runtime_activity=runtime_activity,
         undo_manager=undo_manager,
     )
     register_phase1_tools(tools)
@@ -678,6 +683,7 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
     register_phase6_tools(tools)
     register_phase7_tools(tools)
     register_advanced_pack_tools(tools)
+    register_responsiveness_tools(tools)
     register_smart_home_tools(tools)
     register_file_tools(tools)
 
@@ -749,6 +755,8 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
         undo_manager=undo_manager,
         ollama=ollama,
         model_registry=model_registry,
+        model_runtime=model_runtime,
+        runtime_activity=runtime_activity,
         ai_workflows=ai_workflows,
         web_search=web_search,
         voice_input=voice_input,
@@ -797,6 +805,7 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
         vision_smoke=vision_smoke,
         ai_workflows=ai_workflows,
         model_runtime=model_runtime,
+        runtime_activity=runtime_activity,
         web_search=web_search,
         voice_input=voice_input,
         voice_output=voice_output,

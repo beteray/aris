@@ -127,6 +127,14 @@ from jarvis.tools.screen import (
     screen_screenshot_request_tool,
     screen_status_tool,
 )
+from jarvis.tools.responsiveness import (
+    gui_active_request_tool,
+    gui_cancel_request_tool,
+    gui_status_tool,
+    model_start_ollama_tool,
+    model_status_tool,
+    model_warmup_tool,
+)
 from jarvis.tools.smart_home import (
     smart_home_activate_scene_tool,
     smart_home_check_door_open_tool,
@@ -700,6 +708,38 @@ def register_advanced_pack_tools(registry: ToolRegistry) -> None:
         ("goals.set_status", "Update a local goal status.", goals_set_status_tool),
     ]
     for name, description, handler in low_risk_tools:
+        registry.register(
+            ToolSpec(
+                name=name,
+                description=description,
+                risk=RiskLevel.LOW_RISK,
+                required_mode=PermissionMode.ASSIST,
+                handler=handler,
+            )
+        )
+
+
+def register_responsiveness_tools(registry: ToolRegistry) -> None:
+    read_only_tools = [
+        ("model.status", "Read cached Ollama server and model warmup status.", model_status_tool),
+        ("gui.status", "Read cached GUI responsiveness state.", gui_status_tool),
+        ("gui.active_request", "Read the active GUI chat request state.", gui_active_request_tool),
+        ("gui.cancel_request", "Cancel GUI waiting and ignore a late worker result.", gui_cancel_request_tool),
+    ]
+    for name, description, handler in read_only_tools:
+        registry.register(
+            ToolSpec(
+                name=name,
+                description=description,
+                risk=RiskLevel.READ_ONLY,
+                required_mode=PermissionMode.SAFE,
+                handler=handler,
+            )
+        )
+    for name, description, handler in [
+        ("model.start_ollama", "Schedule local-only Ollama startup in the background.", model_start_ollama_tool),
+        ("model.warmup", "Schedule installed fast/chat model warmup in the background.", model_warmup_tool),
+    ]:
         registry.register(
             ToolSpec(
                 name=name,

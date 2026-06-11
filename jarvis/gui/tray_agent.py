@@ -17,10 +17,10 @@ class TrayAgent:
 
         icon = QApplication.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon)
         self.tray = QSystemTrayIcon(icon, window)
-        self.tray.setToolTip("Jarvis Core Layer")
+        self.tray.setToolTip("A.R.I.S. — Adaptive Reasoning & Integrated System")
 
         menu = QMenu(window)
-        show_action = QAction("Show Jarvis", window)
+        show_action = QAction("Show A.R.I.S.", window)
         show_action.triggered.connect(window.showNormal)
         menu.addAction(show_action)
 

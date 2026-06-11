@@ -77,6 +77,8 @@ class HealthMonitor:
         undo_manager: UndoManager,
         ollama: OllamaClient,
         model_registry: ModelRegistry,
+        model_runtime: Any | None,
+        runtime_activity: Any | None,
         ai_workflows: Any | None,
         web_search: WebSearchProvider,
         voice_input: VoiceInputInterface,
@@ -112,6 +114,8 @@ class HealthMonitor:
         self.undo_manager = undo_manager
         self.ollama = ollama
         self.model_registry = model_registry
+        self.model_runtime = model_runtime
+        self.runtime_activity = runtime_activity
         self.ai_workflows = ai_workflows
         self.web_search = web_search
         self.voice_input = voice_input
@@ -192,6 +196,10 @@ class HealthMonitor:
         checks.append(self.undo_manager.health_check())
         checks.append(self.ollama.health_check())
         checks.append(self.model_registry.health_check())
+        if self.model_runtime is not None:
+            checks.append(self.model_runtime.health_check())
+        if self.runtime_activity is not None:
+            checks.append(self.runtime_activity.health_check())
         if self.ai_workflows is not None:
             checks.append(self.ai_workflows.health_check())
         checks.append(self._last_errors_check())

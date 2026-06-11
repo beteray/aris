@@ -65,6 +65,7 @@ def run_daily_ux_checks(_root: Path) -> list[Check]:
             "do_not_touch_yet",
         }
         component_statuses = {item["id"]: item["status"] for item in status["details"]["components"]}
+        component_details = {item["id"]: item.get("details") or {} for item in status["details"]["components"]}
         registry_statuses = {
             capability_id: runtime.aris_core().capabilities.get(capability_id).status.value
             for capability_id in ["web.search", "android.status", "voice.status", "llm.status"]
@@ -96,6 +97,14 @@ def run_daily_ux_checks(_root: Path) -> list[Check]:
                 and component_statuses["voice"] == registry_statuses["voice.status"]
                 and component_statuses["llm"] == registry_statuses["llm.status"],
                 {"components": component_statuses, "registry": registry_statuses},
+            ),
+            Check(
+                "responsiveness_diagnostics_visible",
+                "ollama_runtime" in component_statuses
+                and component_statuses.get("gui_responsiveness") == "OK"
+                and component_details.get("ollama_runtime", {}).get("blocks_gui") is False
+                and component_details.get("gui_responsiveness", {}).get("active_request_state") == "idle",
+                {"components": component_statuses, "details": component_details},
             ),
             Check("unsupported_not_ok", unsupported["status"] == "UNSUPPORTED", unsupported),
             Check("api_execute_no_confirmation_bypass", api_risky["status"] == "NEEDS_CONFIRMATION", api_risky),

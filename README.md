@@ -558,3 +558,31 @@ git rm --cached data/app_registry.json data/app_aliases.json
 - If ADB or scrcpy reports `NOT_CONFIGURED`, install the tool or set the exact executable path in `data/config.json`.
 - If an app connector reports `NOT_CONFIGURED`, set its executable path or add a fallback command in `application_connectors`.
 - If app launch fails, add a real executable path or command to `data/config.json` under `apps.aliases`.
+
+## A.R.I.S. Responsiveness And Ollama Runtime
+
+Run the GUI with:
+
+```powershell
+.\.venv\Scripts\python.exe -m jarvis.app.main
+```
+
+GUI chat requests run through a Qt thread-pool worker, so a slow or unavailable model does not block the UI event loop. The chat tab shows the current request stage and provides an `Anuluj` button. Cancellation stops GUI waiting and ignores a late worker result; cancelling the underlying Ollama HTTP request remains `PARTIAL`.
+
+At GUI/backend startup, A.R.I.S. schedules a background-only Ollama runtime check. For a configured local URL, it may start an already-installed `ollama serve`, detect installed models, and warm configured `FAST_COMMAND` and `MAIN_CHAT` models. It never downloads or pulls models automatically. Missing Ollama or missing models are reported as `NOT_CONFIGURED`; startup and warmup failures remain visible as errors.
+
+Useful commands:
+
+```text
+status modelu
+uruchom Ollama
+rozgrzej model
+status GUI
+anuluj aktywne zadanie
+```
+
+Run the focused checker with:
+
+```powershell
+.\.venv\Scripts\python.exe tools\check_responsiveness.py
+```

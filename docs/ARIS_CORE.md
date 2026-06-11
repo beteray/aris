@@ -50,3 +50,13 @@ Run the focused acceptance checker:
 ```powershell
 .\.venv\Scripts\python.exe tools\check_daily_ux.py
 ```
+
+## Responsiveness And Model Runtime
+
+GUI chat work runs outside the Qt UI thread. A cached runtime activity record exposes the active stage, last latency, fast-path usage, and whether an LLM was called. Ollama detection, local-only startup, installed-model discovery, and warmup are scheduled in the background and never pull models.
+
+The GUI can cancel its waiting state and ignore a late result. True cancellation of an in-flight Ollama transport request remains `PARTIAL`.
+
+```powershell
+.\.venv\Scripts\python.exe tools\check_responsiveness.py
+```

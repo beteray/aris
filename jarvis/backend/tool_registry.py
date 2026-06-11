@@ -41,6 +41,7 @@ class ToolContext:
     setup_assistant: Any | None = None
     smart_home: Any | None = None
     model_runtime: Any | None = None
+    runtime_activity: Any | None = None
     broker: Any | None = None
     health_monitor: Any | None = None
     web_search: Any | None = None

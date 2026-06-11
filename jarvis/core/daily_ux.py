@@ -133,16 +133,19 @@ class DailyUxService:
         pending = self.runtime.action_queue.pending_confirmation()
         recent = [item.to_dict() for item in self.runtime.action_queue.recent(limit=5)]
         active = [item for item in recent if item["status"] in {"PENDING", "NEEDS_CONFIRMATION"}]
-        message = (
-            f"Aktywne zadania: {len(active)}. Jedna akcja czeka na potwierdzenie."
-            if pending is not None
-            else "Brak aktywnych zadań. Pełny system zadań jest PARTIAL i nie wykonuje pracy w tle."
-        )
+        gui_request = self.runtime.runtime_activity.status()["active_request"]
+        if gui_request is not None:
+            message = f"A.R.I.S. obsługuje żądanie GUI. Etap: {gui_request['state']}."
+        elif pending is not None:
+            message = f"Aktywne zadania: {len(active)}. Jedna akcja czeka na potwierdzenie."
+        else:
+            message = "Brak aktywnych zadań. Pełny system zadań jest PARTIAL i nie wykonuje pracy w tle."
         return CoreResult(
             status=CoreStatus.PARTIAL,
             message=message,
             details={
                 "active": active,
+                "gui_active_request": gui_request,
                 "pending_confirmation": pending.to_dict() if pending else None,
                 "recent": [] if current_only else recent,
                 "background_job_system": "NOT_CONFIGURED",
@@ -180,6 +183,15 @@ class DailyUxService:
         self.runtime._fast_status_cache = None
         self.runtime._fast_status_cached_at = 0.0
         repaired.append({"action": "clear_status_cache", "changed": True})
+        model_runtime = self.runtime.model_runtime.status()
+        repaired.append(
+            {
+                "action": "inspect_cached_model_runtime",
+                "changed": False,
+                "state": model_runtime["state"],
+                "downloads_models": False,
+            }
+        )
 
         status = CoreStatus.PARTIAL if failed else CoreStatus.OK
         return CoreResult(
@@ -203,6 +215,8 @@ class DailyUxService:
         capabilities = {item.capability_id: item for item in self.core.capabilities.list()}
         bind = evaluate_bind_safety(os.environ.get(BIND_HOST_ENV, "127.0.0.1"))
         recent_errors = self.runtime.health_monitor._recent_errors(limit=5)
+        model_runtime = self.runtime.model_runtime.status()
+        gui_runtime = self.runtime.runtime_activity.status()
         definitions = [
             ("core", "A.R.I.S. Core", CoreStatus.OK, "Centralny entrypoint działa."),
             ("backend_security", "Bezpieczeństwo backendu", _bind_core_status(bind.status), bind.message),
@@ -215,6 +229,8 @@ class DailyUxService:
             ("android", "Android", capabilities["android.status"].status, "Brak dostawcy oznacza brak dostarczenia."),
             ("voice", "Voice", capabilities["voice.status"].status, "STT/TTS nie są udawane."),
             ("llm", "LLM/Ollama", capabilities["llm.status"].status, "Stan runtime modelu."),
+            ("ollama_runtime", "Ollama startup/warmup", capabilities["model.status"].status, model_runtime["message"]),
+            ("gui_responsiveness", "Responsywność GUI", capabilities["gui.status"].status, f"Aktywne żądanie: {gui_runtime['active_request_state']}."),
             ("routines", "Rutyny", capabilities["routine.list"].status, "Lista i preview bez wykonawcy."),
             ("plugins", "Pluginy", capabilities["plugin.status"].status, "Manifesty bez wykonywalnego kodu pluginów."),
             (
@@ -224,8 +240,13 @@ class DailyUxService:
                 f"Liczba ostatnich błędów: {len(recent_errors)}.",
             ),
         ]
+        details = {
+            "recent_errors": recent_errors,
+            "ollama_runtime": model_runtime,
+            "gui_responsiveness": gui_runtime,
+        }
         return [
-            {"id": item_id, "name": name, "status": status.value, "message": message, "details": recent_errors if item_id == "recent_errors" else None}
+            {"id": item_id, "name": name, "status": status.value, "message": message, "details": details.get(item_id)}
             for item_id, name, status, message in definitions
         ]
 
@@ -233,8 +254,14 @@ class DailyUxService:
         failed = next((item for item in components if item["status"] == "FAILED"), None)
         if failed:
             return f"Sprawdź komponent: {failed['name']}."
-        setup = self.runtime.setup_assistant.status()
-        return str(setup.get("next_step") or "") or None
+        priorities = ["ollama_runtime", "llm", "web_search", "android", "voice"]
+        by_id = {item["id"]: item for item in components}
+        for item_id in priorities:
+            item = by_id.get(item_id)
+            if item and item["status"] == "NOT_CONFIGURED":
+                return f"Skonfiguruj komponent: {item['name']}."
+        partial = next((item for item in components if item["status"] == "PARTIAL"), None)
+        return f"Sprawdź ograniczenia komponentu: {partial['name']}." if partial else None
 
 
 def _group_components(components: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:

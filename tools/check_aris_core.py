@@ -93,7 +93,22 @@ def run_aris_core_checks(_root: Path) -> list[Check]:
             Check("standard_result", required_keys <= greeting.keys(), greeting),
             Check(
                 "capability_registry",
-                {"core.status", "core.help", "health.check", "notes.create", "memory.list", "web.search", "voice.status"} <= capability_ids
+                {
+                    "core.status",
+                    "core.help",
+                    "health.check",
+                    "notes.create",
+                    "memory.list",
+                    "web.search",
+                    "voice.status",
+                    "model.status",
+                    "model.warmup",
+                    "model.start_ollama",
+                    "gui.status",
+                    "gui.active_request",
+                    "gui.cancel_request",
+                }
+                <= capability_ids
                 and {"memory.save", "memory.list"} <= runtime.tools.names(),
                 {"count": len(capability_ids), "brokered_memory_tools": sorted({"memory.save", "memory.list"} & runtime.tools.names())},
             ),
