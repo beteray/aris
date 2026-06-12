@@ -91,7 +91,7 @@ def run_desktop_onboarding_checks(root: Path) -> list[Check]:
         ),
         Check(
             "settings_controls_exist",
-            all(marker in settings for marker in ["Resetuj konfigurację", "Testuj połączenie", "Zapisz ustawienia", "TAURI BUILD OK"]),
+            all(marker in settings for marker in ["Resetuj konfigurację", "Testuj połączenie", "Zapisz ustawienia", "SESSION EVIDENCE"]),
             {},
         ),
         Check("no_statically_dead_buttons", not button_issues, {"issues": button_issues}),

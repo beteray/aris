@@ -39,6 +39,7 @@ def main() -> int:
         root / "scripts" / "setup_searxng_env.cmd",
         root / "tools" / "check_premium_frontend.py",
         root / "tools" / "check_desktop_onboarding.py",
+        root / "tools" / "check_desktop_runtime_control.py",
         root / "tools" / "check_tauri_native_readiness.py",
         root / "frontend" / "aris-desktop" / "package.json",
         root / "frontend" / "aris-desktop" / "src" / "App.tsx",

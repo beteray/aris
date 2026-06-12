@@ -11,6 +11,17 @@ Jarvis uses explicit feature statuses so unsupported modules are not presented a
 | NOT_DONE | Not implemented. |
 | ERROR | Implemented path is currently failing. |
 | BLOCKED | Intentionally unavailable for safety or external restrictions. |
+| UNKNOWN | No reliable runtime evidence is currently available. |
+| NOT_CONNECTED | The required local backend connection is unavailable. |
+| MOCK_PREVIEW | Explicitly labeled visual preview; not a working feature. |
 
 Current overall status: PARTIAL / NOT READY.
 
+## Desktop UI-2B-A
+
+- Backend-down guidance is real but manual: it shows `scripts\start_aris.cmd --backend`, supports copying the command, retries the connection, and opens Setup where available.
+- Runtime process status remains `UNKNOWN` because the current backend API does not expose authoritative process-runtime state.
+- Native host is `OK` only when the current session is detected inside Tauri; browser sessions report `UNKNOWN`.
+- The shipped dashboard shows an honest empty task state. The previous execution demo is available only behind the explicit development flag `VITE_ARIS_SHOW_MOCK_EXECUTION=true` and remains labeled `MOCK PREVIEW`.
+- Feature pages remain labeled previews until their live backend contracts are connected.
+- Real Start/Stop/Restart backend controls are intentionally deferred to UI-2B-B. No frontend process spawning exists in UI-2B-A.

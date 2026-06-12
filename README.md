@@ -649,7 +649,7 @@ Run the focused checker with:
 
 An independent premium desktop shell is available in `frontend/aris-desktop`. It uses Tauri, React, TypeScript, Tailwind CSS, and Framer Motion while keeping the Python Core, PySide GUI, tray, ActionBroker, and confirmation safety unchanged.
 
-The shell currently uses clearly marked mock dashboard/task data. Its localhost backend bridge is disabled by default and command execution is not connected in UI-1B.
+The desktop shell has a loopback-only backend bridge and routes commands through A.R.I.S. Core. The shipped dashboard does not show a fake active task; it shows an honest empty state until Job System v1 provides a live task contract.
 
 ```powershell
 cd frontend\aris-desktop
@@ -676,3 +676,17 @@ UI-2A adds a first-run desktop setup wizard, real loopback backend status, and a
 ```
 
 The desktop bridge defaults to `http://127.0.0.1:8765`, rejects non-loopback backend URLs, routes commands through `/core/input`, and never sends `confirmed=true`.
+
+UI-2B-A removes connectivity-based fake runtime claims and adds consistent backend-down guidance. Runtime remains `UNKNOWN` until an authoritative runtime-status API exists. Native host is `OK` only when the current session is actually detected inside Tauri. Backend control remains manual for now:
+
+```powershell
+scripts\start_aris.cmd --backend
+```
+
+Real Start/Stop/Restart desktop controls are intentionally deferred to UI-2B-B. The frontend does not spawn backend processes.
+
+Run the focused honesty checker:
+
+```powershell
+.\.venv\Scripts\python.exe tools\check_desktop_runtime_control.py
+```

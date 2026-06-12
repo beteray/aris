@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
+import { isTauri } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CommandInput } from "../components/CommandInput";
 import { OnboardingWizard } from "../components/OnboardingWizard";
@@ -27,7 +28,7 @@ export function AppShell() {
     setSnapshot(result.data);
   }, [preferences.backendUrl]);
   useEffect(() => { if (preferences.completed) void refresh(); }, [preferences.completed, refresh]);
-  const status = useMemo(() => buildDesktopStatus(connection, snapshot), [connection, snapshot]);
+  const status = useMemo(() => buildDesktopStatus(connection, snapshot, isTauri()), [connection, snapshot]);
   function savePreferences(value: SetupPreferences) {
     saveSetupPreferences(value);
     setPreferences(value);
@@ -41,9 +42,9 @@ export function AppShell() {
   }
   function renderPage() {
     if (page === "Dashboard") return <DashboardPage status={status} displayName={preferences.displayName} onRetry={() => void refresh()} onOpenSetup={() => setPage("Settings")} />;
-    if (page === "Status") return <StatusPage status={status} />;
-    if (page === "Settings") return <SettingsPage preferences={preferences} status={status} onSave={savePreferences} onReset={resetPreferences} />;
-    return <FeaturePage page={page} connected={connection === "CONNECTED"} onOpenSetup={() => setPage("Settings")} />;
+    if (page === "Status") return <StatusPage status={status} onRetry={() => void refresh()} onOpenSetup={() => setPage("Settings")} />;
+    if (page === "Settings") return <SettingsPage preferences={preferences} status={status} onSave={savePreferences} onReset={resetPreferences} onRetry={() => void refresh()} />;
+    return <FeaturePage page={page} status={status} onOpenSetup={() => setPage("Settings")} />;
   }
   return <><motion.div className="app-frame" variants={appEntrance} initial={reducedMotion ? false : "hidden"} animate="show"><Sidebar page={page} onPage={setPage} displayName={preferences.displayName} /><main className="main-shell"><TopBar connection={connection} /><div className="page-viewport"><AnimatePresence mode="wait"><PageTransition key={page}>{renderPage()}</PageTransition></AnimatePresence></div><CommandInput backendUrl={preferences.backendUrl} connected={connection === "CONNECTED"} onOpenSetup={() => setPage("Settings")} /></main></motion.div>{!preferences.completed && <OnboardingWizard initial={preferences} onComplete={savePreferences} />}</>;
 }

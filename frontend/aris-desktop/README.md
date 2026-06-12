@@ -9,7 +9,8 @@ This folder contains an original premium desktop command-center shell built with
 - Non-sensitive UI preferences are stored in localStorage under `aris_desktop_setup_v1`.
 - The frontend connects only to a loopback backend URL. The default is `http://127.0.0.1:8765`.
 - Commands use `POST /core/input`; capability execution always sends `confirmed: false`.
-- Dashboard active execution and system-health visuals remain clearly labeled mock previews.
+- The shipped dashboard shows an honest empty task state until Job System v1 exists.
+- The execution demo remains available only with `VITE_ARIS_SHOW_MOCK_EXECUTION=true` in development and is labeled `MOCK PREVIEW`.
 - Existing PySide GUI and tray remain available.
 - A real native Tauri executable has been built. Native availability does not imply that the Python backend is running.
 
@@ -87,7 +88,7 @@ Rust/Cargo and MSVC are required only for the Tauri host, not for the Vite web p
 
 ## Backend Bridge Preparation
 
-`src/lib/arisApi.ts` contains bounded localhost API helpers. The bridge is disabled by default and falls back to explicit mock data when unavailable. A future phase can map read-only status endpoints first, then design broker-safe command and confirmation contracts.
+`src/lib/backendBridge.ts` contains bounded localhost API helpers. Commands route through `/core/input`; capability requests send `confirmed: false`. When unavailable, the bridge reports `NOT_CONNECTED` and never invents success.
 
 ## Design And Motion
 
@@ -110,6 +111,8 @@ For each size, confirm there is no horizontal body overflow, the sidebar remains
 ## Limitations
 
 - No live task feed, notifications, or frontend confirmation-response bridge.
-- System health charts and active execution are mock previews.
+- There is no live task feed. The shipped dashboard shows an empty state; the optional development execution preview is explicitly labeled.
+- Runtime process status is `UNKNOWN` because the current backend API does not expose authoritative process-runtime state.
+- Start/Stop/Restart backend controls are not implemented in UI-2B-A. The UI only shows and copies the manual start command.
 - Feature pages beyond Status, Setup, and the Core command composer remain honest previews.
-- Risky actions may return `NEEDS_CONFIRMATION`; UI-2A does not bypass or complete those confirmations.
+- Risky actions may return `NEEDS_CONFIRMATION`; UI-2B-A does not bypass or complete those confirmations.

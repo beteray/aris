@@ -68,7 +68,7 @@ def run_premium_frontend_checks(root: Path) -> list[Check]:
         Check("frontend_structure", frontend.exists() and not missing, {"missing": missing}),
         Check("modern_stack", all(item in package.get("dependencies", {}) for item in ["react", "framer-motion", "@tauri-apps/api"]), {"dependencies": package.get("dependencies", {})}),
         Check("motion_system", all(marker in all_text for marker in ["AnimatePresence", "prefers-reduced-motion", "layoutId"]), {}),
-        Check("mock_data_explicit", "MOCK_ACTIVE_TASK" in all_text and "MOCK PREVIEW" in all_text, {}),
+        Check("mock_data_explicit", all(marker in all_text for marker in ["MOCK_ACTIVE_TASK", "MOCK PREVIEW", "VITE_ARIS_SHOW_MOCK_EXECUTION", "No active A.R.I.S. task yet."]), {}),
         Check("safe_backend_bridge", all(marker in all_text for marker in ["/core/input", "confirmed: false", "NOT_CONNECTED", "WRONG_URL"]) and "confirmed: true" not in all_text, {}),
         Check("onboarding_and_setup_storage", "OnboardingWizard" in all_text and "aris_desktop_setup_v1" in all_text and "localStorage" in all_text, {}),
         Check("backend_unavailable_state", "Backend not connected" in all_text and "scripts\\start_aris.cmd --backend" in all_text, {}),

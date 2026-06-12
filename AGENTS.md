@@ -1,112 +1,20 @@
-Use branch `aris-ui-1d-native-tauri-build` as the latest A.R.I.S. state.
+# A.R.I.S. Agent Instructions
 
+`master` is the latest stable project state. New work should branch from `master` unless the user explicitly requests another base.
 
+Read this file before changing the project.
 
-Read `AGENTS.md` before changing anything.
+## Safety And Truthfulness
 
+- Do not present mock, configured-only, or unverified behavior as working.
+- Missing evidence must resolve to an honest state such as `UNKNOWN`, `NOT_CONNECTED`, `NOT_CONFIGURED`, `PARTIAL`, `DISABLED`, or `COMING_SOON`.
+- All real commands and actions must flow through A.R.I.S. Core, Capability Registry, and ActionBroker where applicable.
+- Never bypass confirmation flow or send inline `confirmed=true`.
+- Do not run destructive system actions directly from the frontend.
+- Do not commit, merge, or push automatically unless the user explicitly asks.
 
+## Current Desktop Scope
 
-Continue from UI-2A.
+UI-2B-A provides honest desktop status, manual backend-down guidance, and a de-mocked shipped dashboard. Full Start/Stop/Restart backend controls are not implemented yet.
 
-
-
-Create a new branch and a Merge Request for:
-
-
-
-UI-2B — Real Backend Runtime Control + App Launcher UX
-
-
-
-Goal:
-
-Make the A.R.I.S. desktop `.exe` able to safely control and guide the local backend runtime.
-
-
-
-Implement:
-
-
-
-1\. Backend runtime status in the desktop UI.
-
-2\. Start backend button.
-
-3\. Stop backend button.
-
-4\. Restart backend button.
-
-5\. Open logs button.
-
-6\. Diagnostics panel.
-
-7\. Clear user setup guidance if backend is not running.
-
-8\. No dead buttons.
-
-9\. No fake success states.
-
-10\. All real actions must go through A.R.I.S. Core / Capability Registry / ActionBroker.
-
-11\. Do not bypass confirmations.
-
-12\. Do not send inline `confirmed=true`.
-
-13\. Do not directly run destructive commands from the frontend.
-
-14\. Keep UI premium, simple, Apple-like, and accessible.
-
-
-
-Run:
-
-
-
-\* npm install
-
-\* npm run lint
-
-\* npm run build
-
-\* npm run tauri build
-
-\* .venv\\Scripts\\python.exe tools\\check\_desktop\_onboarding.py
-
-\* .venv\\Scripts\\python.exe tools\\check\_premium\_frontend.py
-
-\* .venv\\Scripts\\python.exe tools\\check\_tauri\_native\_readiness.py
-
-\* .venv\\Scripts\\python.exe tools\\check\_all\_safe.py
-
-\* .venv\\Scripts\\python.exe tools/audit\_project.py
-
-\* pytest
-
-
-
-Final output:
-
-
-
-\* Branch name
-
-\* Files changed
-
-\* What works
-
-\* What is disabled and why
-
-\* Build/check results
-
-\* Merge Request title and description
-
-
-
-Do not work from `master`.
-
-Do not fake features.
-
-Do not merge automatically.
-
-
-
+The default dashboard must not display a fake active task. Demonstration execution UI may only appear behind an explicit development flag and must remain visibly labeled `MOCK PREVIEW`.
