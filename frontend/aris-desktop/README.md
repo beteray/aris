@@ -28,20 +28,44 @@ npm run lint
 npm run build
 ```
 
-## Run Tauri
+## Native Windows Tauri Build Requirements
 
 The native Windows host requires:
 
-- Rust and Cargo from the official `rustup` installer.
-- Microsoft C++ Build Tools with the Desktop development with C++ workload.
+- Node.js and npm.
+- Rust and Cargo from the official [`rustup` installer](https://rustup.rs/).
+- [Microsoft Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with the Desktop development with C++ workload.
 - Windows 10 or 11 SDK.
-- WebView2 Runtime.
+- [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
 
-Check readiness, then build:
+Run the safe readiness checker from the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe tools\check_tauri_native_readiness.py
+scripts\check_tauri_native.cmd
+```
+
+The checker detects requirements and prints exact next steps. It never installs system components and never runs a native build.
+
+The optional helper can also verify the React build:
+
+```powershell
+scripts\check_tauri_native.cmd --build
+```
+
+If Rust/Cargo are missing, install Rust with official `rustup`, then open a new terminal and verify:
+
+```powershell
+rustc --version
+cargo --version
+```
+
+If MSVC or the Windows SDK is missing, install Visual Studio Build Tools with the Desktop development with C++ workload and a Windows 10 or 11 SDK. Do not treat a passing React build as proof that these native requirements exist.
+
+After all requirements are detected, inspect Tauri and run the native build explicitly:
 
 ```powershell
 npm run tauri -- info
-npm run tauri dev
 npm run tauri build
 ```
 

@@ -659,3 +659,12 @@ npm run build
 ```
 
 Building the native Tauri host additionally requires Rust/Cargo and official Tauri prerequisites.
+
+Check native Windows Tauri readiness without installing or building anything:
+
+```powershell
+.\.venv\Scripts\python.exe tools\check_tauri_native_readiness.py
+scripts\check_tauri_native.cmd
+```
+
+The readiness result may be `PARTIAL` with native build `NOT_RUN` when React builds correctly but Rust/Cargo, MSVC Build Tools, or the Windows SDK are missing.

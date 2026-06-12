@@ -260,7 +260,14 @@ def _check_api_broker_safety(root: Path, results: list[AuditCheck]) -> None:
 
 def _check_readme(root: Path, results: list[AuditCheck]) -> None:
     readme = (root / "README.md").read_text(encoding="utf-8", errors="ignore")
-    required = ["check_phase1.py", "check_phase7.py", "check_setup.py", "check_advanced_pack.py", "audit_project.py"]
+    required = [
+        "check_phase1.py",
+        "check_phase7.py",
+        "check_setup.py",
+        "check_advanced_pack.py",
+        "check_tauri_native_readiness.py",
+        "audit_project.py",
+    ]
     missing = [item for item in required if item not in readme]
     _record(
         results,
