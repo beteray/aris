@@ -16,7 +16,7 @@ def main() -> int:
     from jarvis.gui.tray_agent import TrayAgent
 
     app = QApplication(sys.argv)
-    app.setApplicationName("Jarvis Core Layer")
+    app.setApplicationName("A.R.I.S. — Adaptive Reasoning & Integrated System")
     app.setQuitOnLastWindowClosed(False)
 
     runtime = create_runtime()

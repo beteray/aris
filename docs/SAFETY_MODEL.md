@@ -21,4 +21,10 @@ Jarvis routes actions through the Action Broker. The broker checks tool existenc
 ## Hard Blocks
 
 Jarvis must not disable security tools, steal secrets, silently screenshot, silently read private messages, fake tool results, or run unknown executables. File manager actions are limited to allowed folders by default.
+## Phase 0 API And Network Boundaries
 
+- The backend is localhost-first. Non-localhost startup through `jarvis.backend.run_server` requires `ARIS_API_TOKEN`.
+- Requests arriving from non-loopback clients require `X-ARIS-API-Token`; without configured authentication they are blocked.
+- Remote/public access is not considered fully configured by token support alone.
+- Page reading accepts public HTTP(S) destinations only and validates redirects.
+- `web.search` is read-only and never opens a browser. `browser.open_search` is a separate `LOW_RISK` action.

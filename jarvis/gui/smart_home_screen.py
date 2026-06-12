@@ -45,7 +45,6 @@ class SmartHomeScreen(QWidget):
         layout.addLayout(controls)
         layout.addWidget(self.table)
         layout.addWidget(self.output)
-        self.refresh()
 
     def refresh(self) -> None:
         result = self.runtime.broker.execute("smart_home.status", original_command="gui smart home status")

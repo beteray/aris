@@ -32,7 +32,6 @@ class HealthScreen(QWidget):
         layout.addWidget(self.summary_label)
         layout.addWidget(self.refresh_button)
         layout.addWidget(self.table)
-        self.refresh()
 
     def refresh(self) -> None:
         report = self.runtime.health_monitor.run_checks()

@@ -42,12 +42,17 @@ def plugins_list_tool(args: dict[str, Any], context: ToolContext) -> ToolExecuti
     if context.plugin_manager is None:
         return ToolExecution.not_configured("Plugin manager is not available.")
     plugins = [
-        {**plugin.to_dict(), "code_loaded": False, "state_source": "manifest_plus_data_plugins_json"}
+        {
+            **plugin.to_dict(),
+            "capability_status": FeatureStatus.PARTIAL.value if plugin.enabled else FeatureStatus.DISABLED.value,
+            "code_loaded": False,
+            "state_source": "manifest_plus_data_plugins_json",
+        }
         for plugin in context.plugin_manager.list_plugins()
     ]
     return ToolExecution.success(
         "Plugins listed.",
-        data={"plugins": plugins, "code_loaded": False},
+        data={"plugins": plugins, "code_loaded": False, "capability_status": FeatureStatus.PARTIAL.value},
         verification={"verified": True, "count": len(plugins)},
     )
 
@@ -65,7 +70,11 @@ def plugins_set_enabled_tool(args: dict[str, Any], context: ToolContext) -> Tool
         return ToolExecution.error(str(exc))
     return ToolExecution.success(
         "Plugin enabled state updated.",
-        data={"plugin": plugin.to_dict(), "code_loaded": False},
+        data={
+            "plugin": plugin.to_dict(),
+            "code_loaded": False,
+            "capability_status": FeatureStatus.PARTIAL.value if enabled else FeatureStatus.DISABLED.value,
+        },
         verification={"verified": True, "enabled": enabled},
     )
 

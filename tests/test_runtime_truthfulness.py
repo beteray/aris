@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-import time
 
 from jarvis.backend.orchestrator import create_runtime
 from jarvis.connectors.app_connector_base import ApplicationConnector
@@ -99,10 +98,7 @@ def test_model_runtime_warms_only_fast_and_chat_models(tmp_path: Path) -> None:
     runtime.ollama.warm_model = lambda model: warmed.append(model) or {"working": True}  # type: ignore[method-assign]
 
     runtime.model_runtime.start_background()
-    for _ in range(100):
-        if runtime.model_runtime.status()["state"] != "WARMING":
-            break
-        time.sleep(0.01)
+    assert runtime.model_runtime.wait_for_idle(2)
 
     assert runtime.model_runtime.status()["state"] == "READY"
     assert warmed == [

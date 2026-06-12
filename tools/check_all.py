@@ -18,6 +18,8 @@ def main() -> int:
     if not python.exists():
         print(f"Missing virtualenv Python: {python}")
         return 1
+    print("WARNING: check_all.py is a runtime-writing check suite. It may create logs, cache, and local runtime data.")
+    print("Use tools/check_all_safe.py for static read-only checks.")
     checks = [
         ("Python", [str(python), "--version"]),
         ("check_phase1", [str(python), "tools/check_phase1.py", "--skip-live-ai", "--skip-gui"]),
@@ -34,6 +36,9 @@ def main() -> int:
         ("check_app_discovery", [str(python), "tools/check_app_discovery.py"]),
         ("check_release", [str(python), "tools/check_release.py"]),
         ("check_web_search", [str(python), "tools/check_web_search.py"]),
+        ("check_web_research_agent", [str(python), "tools/check_web_research_agent.py"]),
+        ("check_live_web_research", [str(python), "tools/check_live_web_research.py"]),
+        ("check_searxng_setup", [str(python), "tools/check_searxng_setup.py"]),
         ("check_runtime_smoke", [str(python), "tools/check_runtime_smoke.py"]),
         ("audit_project", [str(python), "tools/audit_project.py"]),
         ("pip check", [str(python), "-m", "pip", "check"]),

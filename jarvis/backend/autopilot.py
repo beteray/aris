@@ -75,7 +75,7 @@ class AutopilotService:
         state = self.status()
         return HealthCheck(
             name="autopilot",
-            status=FeatureStatus.WORKING if state["enabled"] else FeatureStatus.DISABLED,
-            message="Autopilot is enabled and brokered." if state["enabled"] else "Autopilot is implemented but disabled.",
+            status=FeatureStatus.PARTIAL if state["enabled"] else FeatureStatus.DISABLED,
+            message="Autopilot is enabled as a brokered executor, without autonomous scheduling." if state["enabled"] else "Autopilot is implemented but disabled.",
             details=state,
         )

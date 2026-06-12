@@ -117,7 +117,11 @@ class AndroidBridge:
 
     def queue_summary(self) -> dict[str, Any]:
         items = self.load_queue()
-        queued = [item for item in items if item.status in {"QUEUED", "FAILED"}]
+        queued = [
+            item
+            for item in items
+            if item.status == "FAILED" or (item.status == "QUEUED" and not item.provider)
+        ]
         return {
             "path": str(self.queue_path),
             "count": len(items),
@@ -150,7 +154,7 @@ class AndroidBridge:
             self.logger.action({"event": "android_queued", "item": item.to_dict()})
         return item
 
-    def send_text(self, title: str, message: str, connectors: Any) -> ToolExecution:
+    def send_text(self, title: str, message: str, connectors: Any, enqueue_on_failure: bool = True) -> ToolExecution:
         attempts: list[dict[str, Any]] = []
         ntfy = connectors.get("android_ntfy")
         if isinstance(ntfy, AndroidNtfyConnector) and ntfy.health_check().status != FeatureStatus.NOT_CONFIGURED:
@@ -158,7 +162,7 @@ class AndroidBridge:
                 result = ntfy.send_notification(title=title, message=message)
                 return ToolExecution.success(
                     "Text sent to Android through ntfy.",
-                    data={"provider": "ntfy", "delivery_status": "SENT", **result},
+                    data={"provider": "ntfy", "delivery_status": "DELIVERED", **result},
                     verification={"verified": bool(result.get("verified"))},
                 )
             except Exception as exc:
@@ -179,6 +183,11 @@ class AndroidBridge:
             except Exception as exc:
                 attempts.append({"provider": "syncthing", "error": str(exc)})
 
+        if not enqueue_on_failure:
+            data = {"delivery_status": "FAILED" if attempts else "NOT_CONFIGURED", "attempts": attempts}
+            if attempts:
+                return ToolExecution.error("Android delivery retry failed through configured bridge.", data=data)
+            return ToolExecution.not_configured("No Android text delivery bridge is configured.", data=data)
         queued = self.enqueue("text", title, message, error=json.dumps(attempts, ensure_ascii=False) if attempts else None)
         data = {
             "delivery_status": "FAILED" if attempts else "NOT_CONFIGURED",
@@ -187,17 +196,22 @@ class AndroidBridge:
             "attempts": attempts,
         }
         if attempts:
-            return ToolExecution.success(
+            return ToolExecution.error(
                 "Android delivery failed through configured bridge; item queued for retry.",
                 data=data,
-                verification={"verified": True, "queued": True},
             )
         return ToolExecution.not_configured(
             "No Android text delivery bridge is configured. Item queued until a bridge is configured.",
             data=data,
         )
 
-    def send_file(self, source: Path, connectors: Any, remote_path: str | None = None) -> ToolExecution:
+    def send_file(
+        self,
+        source: Path,
+        connectors: Any,
+        remote_path: str | None = None,
+        enqueue_on_failure: bool = True,
+    ) -> ToolExecution:
         attempts: list[dict[str, Any]] = []
         syncthing = connectors.get("android_syncthing")
         if isinstance(syncthing, AndroidSyncthingConnector) and syncthing.health_check().status == FeatureStatus.WORKING:
@@ -220,12 +234,17 @@ class AndroidBridge:
                 result = adb.push_file(source=source, remote_path=remote_path)
                 return ToolExecution.success(
                     "File pushed to Android through ADB.",
-                    data={"provider": "adb", "delivery_status": "SENT", **result},
+                    data={"provider": "adb", "delivery_status": "DELIVERED", **result},
                     verification={"verified": bool(result.get("verified"))},
                 )
             except Exception as exc:
                 attempts.append({"provider": "adb", "error": str(exc)})
 
+        if not enqueue_on_failure:
+            data = {"delivery_status": "FAILED" if attempts else "NOT_CONFIGURED", "attempts": attempts}
+            if attempts:
+                return ToolExecution.error("Android file delivery retry failed through configured bridge.", data=data)
+            return ToolExecution.not_configured("No Android file delivery bridge is configured.", data=data)
         queued = self.enqueue("file", "Jarvis file", str(source), error=json.dumps(attempts, ensure_ascii=False) if attempts else None)
         data = {
             "delivery_status": "FAILED" if attempts else "NOT_CONFIGURED",
@@ -234,10 +253,9 @@ class AndroidBridge:
             "attempts": attempts,
         }
         if attempts:
-            return ToolExecution.success(
+            return ToolExecution.error(
                 "Android file delivery failed through configured bridge; item queued for retry.",
                 data=data,
-                verification={"verified": True, "queued": True},
             )
         return ToolExecution.not_configured(
             "No Android file delivery bridge is configured. Item queued until a bridge is configured.",
@@ -248,23 +266,24 @@ class AndroidBridge:
         items = self.load_queue()
         retried: list[dict[str, Any]] = []
         for item in items:
-            if item.status not in {"QUEUED", "FAILED"}:
+            if item.status not in {"QUEUED", "FAILED"} or (item.status == "QUEUED" and item.provider):
                 continue
             item.attempts += 1
             try:
                 if item.kind == "text":
-                    result = self.send_text(item.title, item.content_or_path, connectors)
+                    result = self.send_text(item.title, item.content_or_path, connectors, enqueue_on_failure=False)
                 elif item.kind == "file":
-                    result = self.send_file(Path(item.content_or_path), connectors)
+                    result = self.send_file(Path(item.content_or_path), connectors, enqueue_on_failure=False)
                 else:
                     raise RuntimeError(f"Unknown Android queue item kind: {item.kind}")
                 item.provider = str(result.data.get("provider") or item.provider or "")
                 if result.status.value == "SUCCESS":
-                    delivery_status = str(result.data.get("delivery_status", "SENT"))
-                    item.status = "SENT" if delivery_status in {"SENT", "QUEUED"} else delivery_status
+                    delivery_status = str(result.data.get("delivery_status", "DELIVERED"))
+                    item.status = delivery_status
                     item.last_error = None
                 else:
-                    item.status = "FAILED"
+                    delivery_status = str(result.data.get("delivery_status", "FAILED"))
+                    item.status = "QUEUED" if delivery_status == "NOT_CONFIGURED" else "FAILED"
                     item.last_error = result.message
                 retried.append(
                     {

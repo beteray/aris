@@ -3,8 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtCore import QThreadPool, QTimer, Qt
+from PySide6.QtGui import QAction, QKeySequence, QTextCursor
 from PySide6.QtWidgets import (
     QComboBox,
     QCheckBox,
@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 from jarvis.backend.orchestrator import JarvisRuntime
 from jarvis.gui.action_confirmation import request_action_confirmation
 from jarvis.gui.command_palette import CommandPalette
+from jarvis.gui.chat_worker import ChatRequestWorker
 from jarvis.gui.health_screen import HealthScreen
 from jarvis.gui.smart_home_screen import SmartHomeScreen
 
@@ -35,9 +36,17 @@ class MainWindow(QMainWindow):
     def __init__(self, runtime: JarvisRuntime) -> None:
         super().__init__()
         self.runtime = runtime
-        self.setWindowTitle("Jarvis Useful Release v0.1")
+        self.setWindowTitle("A.R.I.S. — Adaptive Reasoning & Integrated System")
         self.resize(900, 640)
         self.advanced_visible = False
+        self.thread_pool = QThreadPool.globalInstance()
+        self.active_chat_worker: ChatRequestWorker | None = None
+        self.active_chat_request_id: str | None = None
+        self.chat_stage_message = ""
+        self.chat_stage_dots = 0
+        self.chat_stage_timer = QTimer(self)
+        self.chat_stage_timer.setInterval(450)
+        self.chat_stage_timer.timeout.connect(self._animate_chat_stage)
 
         self.mode_combo = QComboBox()
         self.mode_combo.addItems(["SAFE", "ASSIST", "CONTROL", "ADMIN"])
@@ -48,6 +57,8 @@ class MainWindow(QMainWindow):
         self.emergency_label = QLabel()
         self.model_label = QLabel()
         self.android_label = QLabel()
+        self.request_label = QLabel()
+        self.runtime_label = QLabel()
         self.last_action_label = QLabel("Last action: none")
         self.context_choice_buttons: list[QPushButton] = []
 
@@ -78,7 +89,7 @@ class MainWindow(QMainWindow):
         self.addAction(palette_action)
 
         self.refresh_status_labels()
-        self.statusBar().showMessage("Jarvis gotowy")
+        self.statusBar().showMessage("A.R.I.S. gotowy")
         self.setStyleSheet(self._dark_stylesheet())
 
     def _build_top_bar(self) -> QHBoxLayout:
@@ -88,6 +99,8 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.mode_label)
         layout.addWidget(self.model_label)
         layout.addWidget(self.android_label)
+        layout.addWidget(self.request_label)
+        layout.addWidget(self.runtime_label)
         layout.addWidget(self.last_action_label)
         layout.addStretch(1)
         stop_button = QPushButton("Emergency Stop")
@@ -105,18 +118,24 @@ class MainWindow(QMainWindow):
         self.chat_log = QTextEdit()
         self.chat_log.setReadOnly(True)
         self.chat_input = QLineEdit()
-        self.chat_input.setPlaceholderText("Message Jarvis, /status, /notes, or 'Jarvis stop'")
+        self.chat_input.setPlaceholderText("Napisz do A.R.I.S. lub użyj: status, stop, pomoc")
         self.chat_input.returnPressed.connect(self.send_chat)
-        send_button = QPushButton("Send")
-        send_button.clicked.connect(self.send_chat)
+        self.chat_stage_label = QLabel("Gotowy")
+        self.chat_send_button = QPushButton("Wyślij")
+        self.chat_send_button.clicked.connect(self.send_chat)
+        self.chat_cancel_button = QPushButton("Anuluj")
+        self.chat_cancel_button.clicked.connect(self.cancel_active_chat)
+        self.chat_cancel_button.setEnabled(False)
         mic_button = QPushButton("Mic")
         mic_button.setToolTip("Push to talk status")
         mic_button.clicked.connect(self.show_voice_status)
         row = QHBoxLayout()
         row.addWidget(self.chat_input)
         row.addWidget(mic_button)
-        row.addWidget(send_button)
+        row.addWidget(self.chat_send_button)
+        row.addWidget(self.chat_cancel_button)
         layout.addWidget(self.chat_log)
+        layout.addWidget(self.chat_stage_label)
         layout.addLayout(row)
         return tab
 
@@ -136,7 +155,7 @@ class MainWindow(QMainWindow):
         result = self.runtime.broker.execute("voice.status", original_command="gui voice status").to_dict()
         status = result.get("data", {}).get("stt", {}).get("status") or result.get("status")
         message = result.get("message", "Voice status unavailable.")
-        self.chat_log.append(f"Jarvis: Głos: {status}. {message}")
+        self.chat_log.append(f"A.R.I.S.: Głos: {status}. {message}")
         self.record_action_status(result)
 
     def _build_commands_tab(self) -> QWidget:
@@ -248,7 +267,6 @@ class MainWindow(QMainWindow):
         layout.addLayout(builder_form)
         layout.addWidget(QLabel("Apps result"))
         layout.addWidget(self.apps_output)
-        self.refresh_apps()
         return tab
 
     def _build_android_tab(self) -> QWidget:
@@ -292,7 +310,6 @@ class MainWindow(QMainWindow):
         layout.addLayout(send_row)
         layout.addWidget(QLabel("Android result"))
         layout.addWidget(self.android_output)
-        self.refresh_android()
         return tab
 
     def _build_ai_models_tab(self) -> QWidget:
@@ -325,7 +342,6 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.ai_models_output)
         layout.addWidget(QLabel("Recommended pull commands for missing models"))
         layout.addWidget(self.ai_pull_commands)
-        self.refresh_ai_models()
         return tab
 
     def _build_connectors_tab(self) -> QWidget:
@@ -337,7 +353,6 @@ class MainWindow(QMainWindow):
         self.connectors_table.setHorizontalHeaderLabels(["Connector", "Status", "Message"])
         layout.addWidget(refresh_button)
         layout.addWidget(self.connectors_table)
-        self.refresh_connectors()
         return tab
 
     def _build_files_tab(self) -> QWidget:
@@ -367,7 +382,6 @@ class MainWindow(QMainWindow):
         layout.addLayout(form)
         layout.addWidget(QLabel("File manager result"))
         layout.addWidget(self.files_output)
-        self.refresh_allowed_files()
         return tab
 
     def _build_logs_tab(self) -> QWidget:
@@ -375,17 +389,22 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(tab)
         refresh_button = QPushButton("Refresh Actions Log")
         refresh_button.clicked.connect(self.refresh_logs)
+        open_logs_button = QPushButton("Open Runtime Logs Folder")
+        open_logs_button.clicked.connect(self.open_runtime_logs)
+        row = QHBoxLayout()
+        row.addWidget(refresh_button)
+        row.addWidget(open_logs_button)
+        row.addStretch(1)
         self.logs_view = QPlainTextEdit()
         self.logs_view.setReadOnly(True)
         self.errors_view = QPlainTextEdit()
         self.errors_view.setReadOnly(True)
         self.errors_view.setFixedHeight(130)
-        layout.addWidget(refresh_button)
+        layout.addLayout(row)
         layout.addWidget(QLabel("Recent errors"))
         layout.addWidget(self.errors_view)
         layout.addWidget(QLabel("Actions log"))
         layout.addWidget(self.logs_view)
-        self.refresh_logs()
         return tab
 
     def _row_widget(self, field: QWidget, button: QPushButton) -> QWidget:
@@ -472,14 +491,109 @@ class MainWindow(QMainWindow):
         text = self.chat_input.text().strip()
         if not text:
             return
+        if self.active_chat_worker is not None:
+            normalized = text.casefold().strip(" .,!?:;")
+            if normalized in {"stop", "zatrzymaj", "anuluj", "cancel"}:
+                self.chat_input.clear()
+                self.chat_log.append(f"You: {text}")
+                self.cancel_active_chat()
+                result = self.runtime.handle_user_input(text, source="gui")
+                self.chat_log.append(f"A.R.I.S. [{result.get('status', '')}]: {result.get('message', '')}")
+            else:
+                self.statusBar().showMessage("PARTIAL: Poczekaj lub anuluj aktywne żądanie.")
+            return
         self.chat_input.clear()
         self.chat_log.append(f"You: {text}")
-        result = self.runtime.handle_chat(text)
-        self.chat_log.append(f"Jarvis: {result.get('message', result.get('status'))}")
-        self.record_action_status(result)
-        self.statusBar().showMessage(str(result.get("message", result.get("status", "")))[:160])
+        request_id = self.runtime.runtime_activity.begin(text, "gui")
+        worker = ChatRequestWorker(self.runtime, request_id, text)
+        worker.signals.stage.connect(self._on_chat_stage)
+        worker.signals.result.connect(self._on_chat_result)
+        worker.signals.error.connect(self._on_chat_error)
+        worker.signals.finished.connect(self._on_chat_finished)
+        self.active_chat_request_id = request_id
+        self.active_chat_worker = worker
+        self._set_chat_busy(True)
+        self.chat_stage_message = "A.R.I.S. myśli"
+        self.chat_stage_dots = 0
+        self.chat_log.append("A.R.I.S. myśli...")
+        self.chat_stage_timer.start()
+        self.thread_pool.start(worker)
+
+    def _on_chat_stage(self, request_id: str, state: str, message: str) -> None:
+        if request_id != self.active_chat_request_id:
+            return
+        self.chat_stage_message = message.rstrip(".")
+        self.chat_stage_label.setText(f"{state}: {message}")
+        self._replace_chat_placeholder(message)
         self.refresh_status_labels()
+
+    def _on_chat_result(self, request_id: str, result: dict[str, object]) -> None:
+        if request_id != self.active_chat_request_id:
+            return
+        status = str(result.get("status", ""))
+        self._replace_chat_placeholder(f"A.R.I.S. [{status}]: {result.get('message', status)}")
+        suggested = result.get("suggested_next_step")
+        if suggested:
+            self.chat_log.append(f"Następny krok: {suggested}")
+        self.record_action_status(result)
+        self.statusBar().showMessage(f"{status}: {result.get('message', status)}"[:160])
         self.refresh_logs()
+        self._clear_active_chat(request_id)
+
+    def _on_chat_error(self, request_id: str, error: str) -> None:
+        if request_id != self.active_chat_request_id:
+            return
+        self._replace_chat_placeholder(f"A.R.I.S. [FAILED]: {error}")
+        self.statusBar().showMessage(f"FAILED: {error}"[:160])
+        self._clear_active_chat(request_id)
+
+    def _on_chat_finished(self, request_id: str) -> None:
+        if request_id == self.active_chat_request_id and self.runtime.runtime_activity.status()["active_request"] is None:
+            self._clear_active_chat(request_id)
+
+    def cancel_active_chat(self) -> None:
+        request_id = self.active_chat_request_id
+        if request_id is None:
+            self.statusBar().showMessage("CANCELLED: Brak aktywnego żądania.")
+            return
+        if self.active_chat_worker is not None:
+            self.active_chat_worker.cancel()
+        else:
+            self.runtime.runtime_activity.cancel(request_id)
+        self._replace_chat_placeholder(
+            "A.R.I.S. [CANCELLED]: Anulowano oczekiwanie. Trwające żądanie może zakończyć się w tle."
+        )
+        self.statusBar().showMessage("CANCELLED: późny wynik zostanie zignorowany.")
+        self._clear_active_chat(request_id)
+
+    def _clear_active_chat(self, request_id: str) -> None:
+        if request_id != self.active_chat_request_id:
+            return
+        self.chat_stage_timer.stop()
+        self.active_chat_worker = None
+        self.active_chat_request_id = None
+        self.chat_stage_message = ""
+        self.chat_stage_label.setText("Gotowy")
+        self._set_chat_busy(False)
+        self.refresh_status_labels()
+
+    def _set_chat_busy(self, busy: bool) -> None:
+        self.chat_send_button.setEnabled(not busy)
+        self.chat_cancel_button.setEnabled(busy)
+
+    def _animate_chat_stage(self) -> None:
+        if self.active_chat_request_id is None or not self.chat_stage_message:
+            return
+        self.chat_stage_dots = (self.chat_stage_dots + 1) % 4
+        self._replace_chat_placeholder(f"{self.chat_stage_message}{'.' * self.chat_stage_dots}")
+
+    def _replace_chat_placeholder(self, text: str) -> None:
+        cursor = self.chat_log.textCursor()
+        cursor.movePosition(QTextCursor.MoveOperation.End)
+        cursor.select(QTextCursor.SelectionType.BlockUnderCursor)
+        cursor.insertText(text)
+        self.chat_log.setTextCursor(cursor)
+        self.chat_log.ensureCursorVisible()
 
     def parse_natural_command(self) -> None:
         text = self.command_input.text().strip()
@@ -508,7 +622,11 @@ class MainWindow(QMainWindow):
             if accepted:
                 result = {
                     "initial": result,
-                    "confirmation": self.runtime.confirm_pending_action(confirmation_kind=kind),
+                    "confirmation": self.runtime.confirm_pending_action(
+                        confirmed=True,
+                        confirmation_kind=kind,
+                        pending_id=str(pending.get("id", "")) or None,
+                    ),
                 }
         self.command_output.setPlainText(json.dumps(result, indent=2, ensure_ascii=False))
         self.render_context_choices(result)
@@ -613,6 +731,8 @@ class MainWindow(QMainWindow):
         self.health_screen.refresh()
 
     def emergency_stop(self) -> None:
+        if self.active_chat_request_id is not None:
+            self.cancel_active_chat()
         result = self.runtime.broker.trigger_emergency_stop(source="gui")
         self.refresh_status_labels()
         self.tool_output.setPlainText(json.dumps(result.to_dict(), indent=2, ensure_ascii=False))
@@ -624,12 +744,20 @@ class MainWindow(QMainWindow):
         self.emergency_label.setText(
             "Emergency: ACTIVE" if self.runtime.broker.state.emergency_stop_active else "Emergency: clear"
         )
-        ollama = self.runtime.model_registry.get_status()
-        android_report = self.runtime.android_status()
-        main_model = ollama.get("configured_main_model", "")
-        model_state = "WORKING" if ollama.get("main_model_installed") else "NOT_CONFIGURED"
-        self.model_label.setText(f"Model: {main_model} {model_state}")
-        self.android_label.setText(f"Android: {android_report['summary']}")
+        model_runtime = self.runtime.model_runtime.status()
+        ollama_status = model_runtime["ollama_server"]["status"]
+        self.model_label.setText(f"Ollama: {ollama_status} / model {model_runtime['state']}")
+        self.android_label.setText("Android: odśwież w panelu")
+        activity = self.runtime.runtime_activity.status()
+        self.request_label.setText(f"Request: {activity['active_request_state']}")
+
+        from jarvis.backend import windows_runtime
+        r_status = windows_runtime.runtime_status()
+        b_running = "Backend: RUNNING" if r_status["backend_running"] else "Backend: STOPPED"
+        a_status = "Autostart: ON" if r_status["autostart_enabled"] else "Autostart: OFF"
+        self.runtime_label.setText(f"{b_running} | {a_status}")
+        self.runtime_label.setToolTip(f"Runtime logs: {r_status['log_path']}")
+
         self.mode_combo.blockSignals(True)
         self.mode_combo.setCurrentText(mode)
         self.mode_combo.blockSignals(False)
@@ -709,6 +837,11 @@ class MainWindow(QMainWindow):
         result = self.runtime.model_registry.test_role("MAIN_CHAT")
         self.ai_models_output.setPlainText(json.dumps(result, indent=2, ensure_ascii=False))
         self.refresh_ai_models()
+
+    def open_runtime_logs(self) -> None:
+        result = self.runtime.aris_core().execute_capability("runtime.open_logs", source="gui")
+        self.record_action_status(result)
+        self.refresh_status_labels()
 
     def refresh_logs(self) -> None:
         path = Path(self.runtime.config.logs_dir) / "actions.jsonl"

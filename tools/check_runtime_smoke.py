@@ -48,17 +48,23 @@ def run_runtime_smoke(root: Path) -> list[RuntimeSmokeCheck]:
     health = runtime.health_monitor.run_checks().to_dict()
     setup = runtime.setup_assistant.status()
     models = runtime.model_registry.get_status()
+    cached_model_runtime = runtime.model_runtime.status()
+    gui_runtime = runtime.runtime_activity.status()
     _record(
         results,
         "runtime_status_builds",
         bool(health.get("checks"))
         and bool(setup.get("components"))
         and isinstance(models.get("installed_models"), list)
-        and bool(models.get("configured_chat_model")),
+        and bool(models.get("configured_chat_model"))
+        and cached_model_runtime.get("blocks_gui") is False
+        and gui_runtime.get("gui_responsiveness") == FeatureStatus.WORKING.value,
         "Health, setup status, and model configuration build from the real runtime.",
         health_summary=health.get("summary"),
         next_step=setup.get("next_step"),
         models=models,
+        cached_model_runtime=cached_model_runtime,
+        gui_runtime=gui_runtime,
     )
 
     def fail_if_llm_called(*_args: Any, **_kwargs: Any) -> Any:

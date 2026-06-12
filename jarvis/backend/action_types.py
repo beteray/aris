@@ -13,6 +13,7 @@ class ActionStatus(str, Enum):
     NOT_FOUND = "NOT_FOUND"
     NOT_CONFIGURED = "NOT_CONFIGURED"
     STOPPED = "STOPPED"
+    PARTIAL = "PARTIAL"
 
 
 @dataclass(frozen=True)

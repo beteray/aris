@@ -135,8 +135,8 @@ class PluginManager:
             checks.append(
                 HealthCheck(
                     name=f"plugin:{plugin.name}",
-                    status=FeatureStatus.WORKING,
-                    message="Plugin manifest loaded and declared tools are registered.",
+                    status=FeatureStatus.PARTIAL,
+                    message="Plugin manifest loaded and declared tools are registered; executable plugin code is not loaded.",
                     details={"tools": plugin.tools, "code_loaded": False},
                 )
             )

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import time
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
@@ -45,19 +46,22 @@ class WebSearchProvider:
         self.last_test_status = "NOT_TESTED"
         self.last_error = ""
         self.last_test_at = ""
+        self.last_response_time_ms: float | None = None
+        self.last_engines: list[str] = []
+        self.last_result_count: int | None = None
 
     @property
     def provider_name(self) -> str:
         return "searxng" if self.config.search_provider == "searxng" and self.config.searxng_url else "browser_fallback"
 
     def health_check(self) -> HealthCheck:
+        provider = self.provider_status(probe=False)
         details = {
-            "provider": self.provider_name,
+            **provider,
             "searxng_url": self.config.searxng_url,
-            "browser_fallback_available": True,
             "last_test_status": self.last_test_status,
             "last_error": self.last_error,
-            "last_test_at": self.last_test_at,
+            "browser_fallback_available": True,
         }
         if self.provider_name != "searxng":
             return HealthCheck(
@@ -66,16 +70,67 @@ class WebSearchProvider:
                 message="Web/Search nie ma skonfigurowanego SearXNG; dostępny jest tylko fallback przeglądarkowy.",
                 details=details,
             )
-        status = FeatureStatus.ERROR if self.last_test_status == "ERROR" else FeatureStatus.PARTIAL
+        status = FeatureStatus.ERROR if provider["status"] == "FAILED" else FeatureStatus.PARTIAL
         message = (
             "SearXNG zwrócił błąd podczas ostatniego testu."
             if status == FeatureStatus.ERROR
             else "SearXNG jest skonfigurowany; status WORKING wymaga udanego wyszukiwania."
         )
-        if self.last_test_status == "WORKING":
+        if provider["status"] == "OK":
             status = FeatureStatus.WORKING
             message = "SearXNG został zweryfikowany przez udane wyszukiwanie."
         return HealthCheck(name="web_search", status=status, message=message, details=details)
+
+    def provider_status(self, probe: bool = False, query: str = "Python official documentation") -> dict[str, Any]:
+        if self.provider_name != "searxng":
+            return {
+                "status": "NOT_CONFIGURED",
+                "configured": False,
+                "provider": "browser_fallback",
+                "url": "",
+                "config_source": self.config.searxng_config_source,
+                "reachable": False,
+                "response_time_ms": None,
+                "engines": [],
+                "result_count": None,
+                "last_test_at": self.last_test_at,
+                "error": "",
+                "suggested_next_step": (
+                    "Set ARIS_SEARXNG_URL to a trusted SearXNG endpoint, then run "
+                    "tools/check_live_web_research.py."
+                ),
+            }
+        if probe:
+            started = time.perf_counter()
+            try:
+                results = self.search(query, limit=3)
+                self.last_response_time_ms = round((time.perf_counter() - started) * 1000, 2)
+                self.last_engines = sorted({item.source for item in results if item.source})
+                self.last_result_count = len(results)
+            except WebSearchError:
+                self.last_response_time_ms = round((time.perf_counter() - started) * 1000, 2)
+                self.last_result_count = None
+        status = {"WORKING": "OK", "ERROR": "FAILED", "NOT_TESTED": "PARTIAL"}.get(
+            self.last_test_status, "PARTIAL"
+        )
+        return {
+            "status": status,
+            "configured": True,
+            "provider": "searxng",
+            "url": self.config.searxng_url,
+            "config_source": self.config.searxng_config_source,
+            "reachable": True if status == "OK" else False if status == "FAILED" else None,
+            "response_time_ms": self.last_response_time_ms,
+            "engines": list(self.last_engines),
+            "result_count": self.last_result_count,
+            "last_test_at": self.last_test_at,
+            "error": self.last_error,
+            "suggested_next_step": (
+                "Run tools/check_live_web_research.py."
+                if status != "FAILED"
+                else "Check the configured SearXNG URL and ensure JSON search is enabled."
+            ),
+        }
 
     def search(self, query: str, limit: int | None = None) -> list[SearchResult]:
         clean = query.strip()
@@ -89,7 +144,7 @@ class WebSearchProvider:
             "language": self.config.search_language,
         }
         encoded = urllib.parse.urlencode({key: value for key, value in params.items() if value})
-        url = f"{self.config.searxng_url}/search?{encoded}"
+        url = f"{self._validated_provider_base_url()}/search?{encoded}"
         request = urllib.request.Request(url, headers={"User-Agent": "JarvisWebSearch/0.1"})
         try:
             with urllib.request.urlopen(request, timeout=self.config.search_timeout_seconds) as response:
@@ -132,3 +187,12 @@ class WebSearchProvider:
         self.last_test_status = status
         self.last_error = error
         self.last_test_at = datetime.now(timezone.utc).isoformat()
+
+    def _validated_provider_base_url(self) -> str:
+        base_url = self.config.searxng_url
+        parsed = urllib.parse.urlparse(base_url)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+            message = "SearXNG endpoint must be an http/https URL without embedded credentials."
+            self._record_test("ERROR", message)
+            raise WebSearchError(message)
+        return base_url

@@ -8,7 +8,7 @@ from typing import Any
 from jarvis.backend.action_types import ToolExecution
 from jarvis.backend.tool_registry import ToolContext
 from jarvis.internet.web_search import WebSearchProvider
-from jarvis.internet.page_reader import read_public_page
+from jarvis.internet.page_reader import open_public_url, read_public_page, validate_public_url
 from jarvis.internet.web_search import WebSearchError, WebSearchNotConfigured
 
 
@@ -59,11 +59,9 @@ class _LinkExtractor(HTMLParser):
 
 
 def _fetch_url(url: str, max_bytes: int = 1_000_000) -> tuple[str, str]:
-    parsed = urllib.parse.urlparse(url.strip())
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-        raise ValueError("Only full http/https URLs are allowed.")
-    request = urllib.request.Request(url, headers={"User-Agent": "JarvisPhase5/1.0"})
-    with urllib.request.urlopen(request, timeout=15) as response:
+    safe_url = validate_public_url(url)
+    request = urllib.request.Request(safe_url, headers={"User-Agent": "JarvisPhase5/1.0"})
+    with open_public_url(request, timeout=15) as response:
         content_type = response.headers.get("content-type", "")
         raw = response.read(max(1, min(max_bytes, 5_000_000)))
     return raw.decode("utf-8", errors="replace"), content_type

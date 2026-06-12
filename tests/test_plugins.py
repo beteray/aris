@@ -40,7 +40,8 @@ def test_plugin_manager_validates_declared_tools(tmp_path: Path) -> None:
     manager = PluginManager(tmp_path / "plugins")
     manager.load()
     checks = manager.health_checks(registry)
-    assert checks[0].status == FeatureStatus.WORKING
+    assert checks[0].status == FeatureStatus.PARTIAL
+    assert checks[0].details["code_loaded"] is False
 
 
 def test_plugin_manager_reports_missing_tools(tmp_path: Path) -> None:

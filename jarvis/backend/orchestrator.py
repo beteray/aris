@@ -45,6 +45,7 @@ from jarvis.backend.mode_planner import ModePlanner
 from jarvis.backend.permissions import PermissionMode
 from jarvis.backend.plugin_manager import PluginManager
 from jarvis.backend.routines import RoutineStore
+from jarvis.backend.runtime_activity import RuntimeActivity
 from jarvis.backend.setup_assistant import SetupAssistant
 from jarvis.backend.simulation_engine import SimulationEngine
 from jarvis.backend.tool_registry import ToolContext, ToolRegistry
@@ -73,6 +74,7 @@ from jarvis.connectors.vscode_connector import VsCodeConnector
 from jarvis.connectors.windows_connector import WindowsConnector
 from jarvis.connectors.windows_settings_connector import WindowsSettingsConnector
 from jarvis.internet.web_search import WebSearchProvider
+from jarvis.internet.research_agent import WebResearchAgent
 from jarvis.smart_home.entity_registry import EntityRegistry
 from jarvis.smart_home.home_assistant_client import HomeAssistantClient
 from jarvis.smart_home.private_vault import PrivateVault
@@ -93,7 +95,9 @@ from jarvis.tools.register import (
     register_phase5_tools,
     register_phase6_tools,
     register_phase7_tools,
+    register_responsiveness_tools,
     register_smart_home_tools,
+    register_windows_runtime_tools,
 )
 from jarvis.voice.voice_command_router import VoiceCommandRouter
 from jarvis.voice.voice_input import VoiceInputInterface
@@ -141,17 +145,36 @@ class JarvisRuntime:
     vision_smoke: VisionSmokeClient
     ai_workflows: AIWorkflowStatus
     model_runtime: ModelRuntimeService
+    runtime_activity: RuntimeActivity
     web_search: WebSearchProvider
+    web_research: WebResearchAgent
     voice_input: VoiceInputInterface
     voice_output: VoiceOutputInterface
     voice_router: VoiceCommandRouter
     health_monitor: HealthMonitor
     _fast_status_cache: dict[str, Any] | None = field(default=None, repr=False)
     _fast_status_cached_at: float = field(default=0.0, repr=False)
+    _aris_core: Any | None = field(default=None, repr=False)
 
     def set_mode(self, mode: str) -> dict[str, Any]:
         self.broker.set_mode(PermissionMode.from_value(mode))
         return {"mode": self.broker.state.mode.value}
+
+    def aris_core(self) -> Any:
+        if self._aris_core is None:
+            from jarvis.core.aris_core import ArisCore
+
+            self._aris_core = ArisCore(self)
+        return self._aris_core
+
+    def handle_user_input(
+        self,
+        text: str,
+        source: str = "text",
+        context: dict[str, Any] | None = None,
+        include_debug: bool = False,
+    ) -> dict[str, Any]:
+        return self.aris_core().handle_user_input(text, source=source, context=context, include_debug=include_debug)
 
     def handle_chat(self, message: str) -> dict[str, Any]:
         started = time.perf_counter()
@@ -323,7 +346,7 @@ class JarvisRuntime:
         normalized = self._strip_fast_wake_prefix(normalized)
         response: dict[str, Any] | None = None
         if normalized in {"witam", "siema", "hej", "czesc", "hello", "hi"}:
-            response = {"status": "SUCCESS", "message": "Witam. Jarvis jest gotowy.", "data": {"kind": "greeting"}}
+            response = {"status": "SUCCESS", "message": "Witam. A.R.I.S. jest gotowy.", "data": {"kind": "greeting", "legacy_alias": "Jarvis"}}
         elif normalized in {"dzieki", "dziekuje", "thanks", "thank you"}:
             response = {"status": "SUCCESS", "message": "Nie ma sprawy.", "data": {"kind": "thanks"}}
         elif normalized in {"ok", "okej", "okay"}:
@@ -419,8 +442,18 @@ class JarvisRuntime:
         result["selected_context"] = {"id": choice_id, "preview": value[:160]}
         return result
 
-    def confirm_pending_action(self, confirmation_kind: str | None = None) -> dict[str, Any]:
-        result = self.action_queue.confirm_pending(confirmation_kind=confirmation_kind)
+    def confirm_pending_action(
+        self,
+        confirmed: bool | None = None,
+        confirmation_kind: str | None = None,
+        pending_id: str | None = None,
+    ) -> dict[str, Any]:
+        if confirmed is not True:
+            result = self.action_queue.cancel_pending(pending_id=pending_id)
+            if confirmed is None and result["status"] == "CANCELLED":
+                result["message"] = "Pending action cancelled because explicit confirmation was missing."
+        else:
+            result = self.action_queue.confirm_pending(confirmation_kind=confirmation_kind, pending_id=pending_id)
         self._update_context_from_queue_result(result)
         return result
 
@@ -508,6 +541,7 @@ class JarvisRuntime:
             "sprawdz",
             "uruchom",
             "ustaw",
+            "wykonaj",
             "wlacz",
             "wylacz",
             "wyslij",
@@ -605,6 +639,7 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
         windows_connector.bind_app_discovery(app_discovery)
     today_center = TodayCenter(config=config, memory=memory, connectors=connectors, android_bridge=android_bridge)
     setup_assistant = SetupAssistant(config=config, connectors=connectors, app_discovery=app_discovery)
+    runtime_activity = RuntimeActivity()
 
     plugins = PluginManager(config.root_dir / "jarvis" / "plugins", state_path=config.data_dir / "plugins.json", logger=logger)
     plugins.load()
@@ -640,6 +675,7 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
         next_best_step=next_best_step,
         setup_assistant=setup_assistant,
         smart_home=smart_home,
+        runtime_activity=runtime_activity,
         undo_manager=undo_manager,
     )
     register_phase1_tools(tools)
@@ -650,8 +686,10 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
     register_phase6_tools(tools)
     register_phase7_tools(tools)
     register_advanced_pack_tools(tools)
+    register_responsiveness_tools(tools)
     register_smart_home_tools(tools)
     register_file_tools(tools)
+    register_windows_runtime_tools(tools)
 
     default_mode = PermissionMode.from_value(config.default_mode)
     broker = ActionBroker(
@@ -690,6 +728,8 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
     )
     web_search = WebSearchProvider(config)
     context.web_search = web_search
+    web_research = WebResearchAgent(web_search)
+    context.web_research = web_research
     voice_router = VoiceCommandRouter(broker)
     health_monitor = HealthMonitor(
         tool_registry=tools,
@@ -721,6 +761,8 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
         undo_manager=undo_manager,
         ollama=ollama,
         model_registry=model_registry,
+        model_runtime=model_runtime,
+        runtime_activity=runtime_activity,
         ai_workflows=ai_workflows,
         web_search=web_search,
         voice_input=voice_input,
@@ -769,7 +811,9 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
         vision_smoke=vision_smoke,
         ai_workflows=ai_workflows,
         model_runtime=model_runtime,
+        runtime_activity=runtime_activity,
         web_search=web_search,
+        web_research=web_research,
         voice_input=voice_input,
         voice_output=voice_output,
         voice_router=voice_router,

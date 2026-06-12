@@ -1,0 +1,115 @@
+# A.R.I.S. Premium Tauri Frontend Shell
+
+This folder contains an original premium desktop command-center shell built with Tauri, React, TypeScript, Tailwind CSS, Framer Motion, and Lucide icons.
+
+## Current Truth
+
+- The Python A.R.I.S. Core remains unchanged and authoritative.
+- First launch opens a seven-step local onboarding wizard.
+- Non-sensitive UI preferences are stored in localStorage under `aris_desktop_setup_v1`.
+- The frontend connects only to a loopback backend URL. The default is `http://127.0.0.1:8765`.
+- Commands use `POST /core/input`; capability execution always sends `confirmed: false`.
+- Dashboard active execution and system-health visuals remain clearly labeled mock previews.
+- Existing PySide GUI and tray remain available.
+- A real native Tauri executable has been built. Native availability does not imply that the Python backend is running.
+
+## First Run And Backend
+
+The wizard collects display name, language, UI mode, local safety preferences, backend URL, and optional web-research preference. It never stores tokens or sensitive backend configuration.
+
+Start the backend separately:
+
+```powershell
+scripts\start_aris.cmd --backend
+```
+
+When the backend is unavailable, the desktop UI remains usable for Setup and status review, but real commands are disabled and shown as `NOT_CONNECTED`.
+
+## Run Web Development Mode
+
+```powershell
+cd frontend\aris-desktop
+npm install
+npm run dev
+```
+
+Open `http://127.0.0.1:1420`.
+
+## Build Web Frontend
+
+```powershell
+npm run lint
+npm run build
+```
+
+## Native Windows Tauri Build Requirements
+
+The native Windows host requires:
+
+- Node.js and npm.
+- Rust and Cargo from the official [`rustup` installer](https://rustup.rs/).
+- [Microsoft Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with the Desktop development with C++ workload.
+- Windows 10 or 11 SDK.
+- [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+
+Run the safe readiness checker from the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe tools\check_tauri_native_readiness.py
+scripts\check_tauri_native.cmd
+```
+
+The checker detects requirements and prints exact next steps. It never installs system components and never runs a native build.
+
+The optional helper can also verify the React build:
+
+```powershell
+scripts\check_tauri_native.cmd --build
+```
+
+If Rust/Cargo are missing, install Rust with official `rustup`, then open a new terminal and verify:
+
+```powershell
+rustc --version
+cargo --version
+```
+
+If MSVC or the Windows SDK is missing, install Visual Studio Build Tools with the Desktop development with C++ workload and a Windows 10 or 11 SDK. Do not treat a passing React build as proof that these native requirements exist.
+
+After all requirements are detected, inspect Tauri and run the native build explicitly:
+
+```powershell
+npm run tauri -- info
+npm run tauri build
+```
+
+Rust/Cargo and MSVC are required only for the Tauri host, not for the Vite web preview. A web build passing does not mean the native host passed.
+
+## Backend Bridge Preparation
+
+`src/lib/arisApi.ts` contains bounded localhost API helpers. The bridge is disabled by default and falls back to explicit mock data when unavailable. A future phase can map read-only status endpoints first, then design broker-safe command and confirmation contracts.
+
+## Design And Motion
+
+- Graphite surfaces, cool-gray borders, calm blue accents, restrained shadows.
+- Motion uses opacity and transforms with short premium easing curves.
+- Reduced-motion preferences disable nonessential transitions and repeated status animations.
+- No proprietary assets or copied product branding are used.
+
+## Visual QA
+
+After `npm run dev`, verify the Dashboard and Status pages at:
+
+- `1280x720`
+- `1366x768`
+- `1440x900`
+- `1920x1080`
+
+For each size, confirm there is no horizontal body overflow, the sidebar remains usable, status pills do not overlap, the main card can scroll without clipping, and the command input remains visible. Also verify page transitions, the active navigation movement, progress fill, working indicator, and reduced-motion mode.
+
+## Limitations
+
+- No live task feed, notifications, or frontend confirmation-response bridge.
+- System health charts and active execution are mock previews.
+- Feature pages beyond Status, Setup, and the Core command composer remain honest previews.
+- Risky actions may return `NEEDS_CONFIRMATION`; UI-2A does not bypass or complete those confirmations.

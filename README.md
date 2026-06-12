@@ -2,6 +2,19 @@
 
 Jarvis Core Layer is a Windows-first, local-first assistant core. The current build includes verified Phase 1-7 foundations, a brokered Improvement Pack, and an optional Home Assistant-based Smart Home connector.
 
+Primary user-facing identity: **A.R.I.S. — Adaptive Reasoning & Integrated System**. `Jarvis` remains the internal compatibility name for the existing package and paths.
+
+## A.R.I.S. Core Architecture
+
+```text
+User input -> A.R.I.S. Core -> Fast Router / visible Planner
+-> Capability Registry -> Action Broker / existing tool -> Structured Result
+```
+
+Call the central entrypoint with `runtime.handle_user_input(text, source="text")`. Ask `co możesz zrobić?` to list capabilities grouped by honest status. See `docs/ARIS_CORE.md`.
+
+Daily UX commands include `pokaż status`, `sprawdź co nie działa`, `napraw co możesz`, `jak zacząć?`, `pokaż zadania`, and honest capability filters such as `co jest nieskonfigurowane?`. Run `.\.venv\Scripts\python.exe tools\check_daily_ux.py` for the focused acceptance check.
+
 This is not a full Jarvis system yet. Later features are shown as `NOT_CONFIGURED` or `COMING_SOON` instead of being exposed as working.
 
 Current overall status after the latest audit: `PARTIAL / NOT READY`.
@@ -92,6 +105,9 @@ Useful endpoints:
 - `POST /files/info`
 - `GET /connectors`
 - `POST /chat`
+- `POST /core/input`
+- `GET /core/capabilities`
+- `POST /core/capabilities/{capability_id}/execute`
 - `POST /ncu`
 - `POST /commands`
 - `POST /commands/confirm`
@@ -452,7 +468,7 @@ Commands that map to configured tools run through the Action Broker. Recognized 
 
 ## Configure Web Search
 
-Recommended provider: a local or trusted SearXNG instance. Set `SEARXNG_URL` or configure `web_search.searxng_url` in `data/config.json`:
+Recommended provider: a local or trusted SearXNG instance. Set `ARIS_SEARXNG_URL` or configure `web_search.searxng_url` in `data/config.json`. The legacy `SEARXNG_URL` variable remains supported:
 
 ```json
 {
@@ -469,10 +485,31 @@ Recommended provider: a local or trusted SearXNG instance. Set `SEARXNG_URL` or 
 Verify it with:
 
 ```bat
+call scripts\setup_searxng_env.cmd --apply-session
+.\.venv\Scripts\python.exe tools\check_searxng_setup.py
 .\.venv\Scripts\python.exe tools\check_web_search.py
+.\.venv\Scripts\python.exe tools\check_live_web_research.py
 ```
 
+The setup helper changes only the current CMD session. It does not install Docker, start a service, persist configuration, or change the firewall. The live checker reports `SKIPPED_LIVE` when no endpoint is configured. A configured endpoint must answer a real JSON search and produce real public source URLs and citations to pass live verification. See `docs/SEARXNG_SETUP.md`.
+
 Without SearXNG, Jarvis can only open a browser search fallback. It does not claim to have read those results and must not invent current news.
+
+## A.R.I.S. Web Research Agent
+
+`web.research` plans a query, searches through configured SearXNG, ranks returned sources, safely reads public pages, and returns a structured summary with real source URLs and citations. It never invents sources. A completed result is `OK` only when at least one returned public page was actually read; search-only or partly failed collection is `PARTIAL`.
+
+Without SearXNG, research returns `NOT_CONFIGURED` with setup guidance. `web.open_search_fallback` is a separate, explicit visible-browser action and never counts as completed research.
+
+Page reads use the existing SSRF protections. Loopback, private, link-local, reserved, credential-bearing, non-HTTP(S), and unsafe redirect targets are blocked. Freshness phrases such as `dzisiaj`, `najnowsze`, `aktualne`, `latest`, and `current` prefer dated recent sources; unknown publication dates remain explicitly unknown.
+
+Source quality labels are conservative: `official`, `reputable`, `community`, `unknown`, or `low_quality`. Current summaries are deterministic extracts from returned search snippets or safely fetched page text; deep semantic synthesis and a large crawler are not implemented.
+
+Run the focused checker with:
+
+```powershell
+.\.venv\Scripts\python.exe tools\check_web_research_agent.py
+```
 
 Daily manual test:
 
@@ -517,6 +554,22 @@ co dzisiaj nowego?
 
 Jarvis does not run shell/admin actions in Phase 4. It does not kill processes, modify Windows security, scrape credentials, or perform hidden automation. Android file transfer and phone-screen launch are medium-risk brokered actions. App connectors launch configured local apps only. File manager actions are limited to allowed folders by default, block system/credential locations, require confirmation for risky operations, and use Jarvis local recycle rather than silent permanent deletion.
 
+### Phase 0 Safety And Local Data
+
+- A.R.I.S. is localhost-first. `run_backend.bat` binds to `127.0.0.1`.
+- A non-localhost bind is blocked unless `ARIS_API_TOKEN` is configured. Token protection is minimal; remote access remains unsupported without a secure tunnel and additional hardening.
+- `web.search` never opens external UI. Use the separately brokered `browser.open_search` action when opening a browser is intentional.
+- Page reading blocks loopback, private, link-local, reserved, metadata-service, and non-HTTP(S) addresses, including unsafe redirects.
+- `data/app_registry.json` and `data/app_aliases.json` are machine/user-specific local data. Example files are committed instead.
+- `tools/check_all_safe.py` is a static read-only check. `tools/check_all.py` and runtime checkers may create temporary runtime data, logs, or cache.
+- Runtime action statuses include `SUCCESS`, `NEEDS_CONFIRMATION`, `NOT_CONFIGURED`, `ERROR`, and `BLOCKED`. User-facing workflow results may additionally use `PARTIAL`, `CANCELLED`, and `UNSUPPORTED`.
+
+Because the local registry files were already tracked, `.gitignore` does not untrack them automatically. After reviewing their contents, untrack them without deleting local copies:
+
+```powershell
+git rm --cached data/app_registry.json data/app_aliases.json
+```
+
 ## Troubleshooting
 
 - If the GUI does not start, confirm PySide6 is installed in the active environment.
@@ -526,3 +579,100 @@ Jarvis does not run shell/admin actions in Phase 4. It does not kill processes, 
 - If ADB or scrcpy reports `NOT_CONFIGURED`, install the tool or set the exact executable path in `data/config.json`.
 - If an app connector reports `NOT_CONFIGURED`, set its executable path or add a fallback command in `application_connectors`.
 - If app launch fails, add a real executable path or command to `data/config.json` under `apps.aliases`.
+
+## A.R.I.S. Windows Runtime Foundation
+
+This phase implements the foundation for running A.R.I.S. safely and natively on Windows:
+
+* **Starting A.R.I.S.**:
+  - Run the GUI with: `scripts\start_aris.cmd`
+  - Run the backend in the background with: `scripts\start_aris.cmd --backend`
+* **Managing Status/Restart/Stop**:
+  - Check current status: `scripts\status_aris.cmd`
+  - Stop the backend server: `scripts\stop_aris.cmd`
+  - Restart the backend server: `scripts\restart_aris.cmd`
+* **Autostart Support**:
+  - Autostart is **disabled** by default to prevent silent persistence.
+  - To inspect the plan for autostart, run the `runtime.enable_autostart` capability, which executes a safe dry-run plan.
+  - Real autostart can be enabled through the safety model, which places a standard Windows Startup folder shortcut (`ARIS.lnk`) pointing to `run_gui.bat`. It does not require administrator privileges.
+  - Autostart is fully reversible and can be disabled through `runtime.disable_autostart`, which removes the shortcut.
+* **Lazy Ollama**:
+  - Ollama is not started automatically at Windows startup unless explicitly configured. Ollama warmup and model startup remain lazy and run in the background only when needed to keep the system fast and lightweight.
+* **EXE Packaging**:
+  - MSI installer and full EXE packaging are not yet finished. Their status is reported honestly as `PARTIAL` under `runtime.package_status`.
+
+## A.R.I.S. Tray and Runtime UX
+
+Start the GUI and tray with `scripts\start_aris.cmd` or `.\.venv\Scripts\python.exe -m jarvis.app.main`.
+
+The tray menu shows the detected backend PID, GUI state, autostart state, and provides actions for opening A.R.I.S., opening runtime logs, diagnostics, backend lifecycle control, autostart control, emergency stop, and exiting the tray. Backend start/stop/restart and autostart changes route through A.R.I.S. Core and ActionBroker. They require `CONTROL` mode and confirmation; autostart is never enabled silently.
+
+The GUI status area uses cached Ollama runtime state and shows backend/autostart state. Hover the runtime label to see the `logs/runtime` path. The Logs tab can open that folder without dumping large logs into the GUI.
+
+`runtime.open_gui` and `runtime.open_tray` report `PARTIAL` or `NOT_CONFIGURED` outside the in-process tray because Windows does not provide a safe, reliable cross-process focus/open operation here. MSI/EXE packaging remains future work.
+
+Run the focused acceptance checker with:
+
+```powershell
+.\.venv\Scripts\python.exe tools\check_tray_runtime.py
+```
+
+## A.R.I.S. Responsiveness And Ollama Runtime
+
+Run the GUI with:
+
+```powershell
+.\.venv\Scripts\python.exe -m jarvis.app.main
+```
+
+GUI chat requests run through a Qt thread-pool worker, so a slow or unavailable model does not block the UI event loop. The chat tab shows the current request stage and provides an `Anuluj` button. Cancellation stops GUI waiting and ignores a late worker result; cancelling the underlying Ollama HTTP request remains `PARTIAL`.
+
+At GUI/backend startup, A.R.I.S. schedules a background-only Ollama runtime check. For a configured local URL, it may start an already-installed `ollama serve`, detect installed models, and warm configured `FAST_COMMAND` and `MAIN_CHAT` models. It never downloads or pulls models automatically. Missing Ollama or missing models are reported as `NOT_CONFIGURED`; startup and warmup failures remain visible as errors.
+
+Useful commands:
+
+```text
+status modelu
+uruchom Ollama
+rozgrzej model
+status GUI
+anuluj aktywne zadanie
+```
+
+Run the focused checker with:
+
+```powershell
+.\.venv\Scripts\python.exe tools\check_responsiveness.py
+```
+
+## A.R.I.S. Premium Tauri Frontend Shell
+
+An independent premium desktop shell is available in `frontend/aris-desktop`. It uses Tauri, React, TypeScript, Tailwind CSS, and Framer Motion while keeping the Python Core, PySide GUI, tray, ActionBroker, and confirmation safety unchanged.
+
+The shell currently uses clearly marked mock dashboard/task data. Its localhost backend bridge is disabled by default and command execution is not connected in UI-1B.
+
+```powershell
+cd frontend\aris-desktop
+npm install
+npm run dev
+npm run build
+```
+
+Building the native Tauri host additionally requires Rust/Cargo and official Tauri prerequisites.
+
+Check native Windows Tauri readiness without installing or building anything:
+
+```powershell
+.\.venv\Scripts\python.exe tools\check_tauri_native_readiness.py
+scripts\check_tauri_native.cmd
+```
+
+The readiness result may be `PARTIAL` with native build `NOT_RUN` when React builds correctly but Rust/Cargo, MSVC Build Tools, or the Windows SDK are missing.
+
+UI-2A adds a first-run desktop setup wizard, real loopback backend status, and a safe bridge to A.R.I.S. Core. Run its focused checker with:
+
+```powershell
+.\.venv\Scripts\python.exe tools\check_desktop_onboarding.py
+```
+
+The desktop bridge defaults to `http://127.0.0.1:8765`, rejects non-loopback backend URLs, routes commands through `/core/input`, and never sends `confirmed=true`.

@@ -17,7 +17,7 @@ def web_search_tool(args: dict[str, Any], context: ToolContext) -> ToolExecution
     try:
         results = provider.search(query, limit=int(args.get("limit", context.config.search_max_results)))
     except WebSearchNotConfigured:
-        return _browser_fallback(query, provider, bool(args.get("browser_fallback", True)))
+        return _browser_fallback(query, provider)
     except WebSearchError as exc:
         return ToolExecution.error(str(exc), data={"provider": "searxng", "query": query, "results": []})
     if not results:
@@ -39,7 +39,7 @@ def news_summary_tool(args: dict[str, Any], context: ToolContext) -> ToolExecuti
     try:
         data = NewsEngine(provider).search(query, limit=int(args.get("limit", context.config.search_max_results)))
     except WebSearchNotConfigured:
-        return _browser_fallback(query, provider, bool(args.get("browser_fallback", True)))
+        return _browser_fallback(query, provider)
     except WebSearchError as exc:
         return ToolExecution.error(str(exc), data={"provider": "searxng", "query": query, "results": []})
     return ToolExecution.success(
@@ -70,26 +70,34 @@ def research_summary_tool(args: dict[str, Any], context: ToolContext) -> ToolExe
     return web_search_tool(args, context)
 
 
-def _browser_fallback(query: str, provider: WebSearchProvider, enabled: bool) -> ToolExecution:
+def browser_open_search_tool(args: dict[str, Any], context: ToolContext) -> ToolExecution:
+    query = str(args.get("query", "")).strip()
+    if not query:
+        return ToolExecution.error("Missing required argument: query")
+    provider = context.web_search if context.web_search is not None else WebSearchProvider(context.config)
     url = provider.browser_fallback_url(query)
-    opened = False
-    if enabled:
-        try:
-            opened = bool(webbrowser.open(url, new=2))
-        except Exception:
-            opened = False
-    message = (
-        "Nie mam skonfigurowanego dostawcy wyszukiwania, więc otworzyłem wyniki w przeglądarce."
-        if opened
-        else "Web/Search nie jest skonfigurowany. Mogę otworzyć wyszukiwanie w przeglądarce albo pomóc skonfigurować SearXNG."
+    try:
+        opened = bool(webbrowser.open(url, new=2))
+    except Exception as exc:
+        return ToolExecution.error(f"Could not open browser search: {exc}", data={"query": query, "browser_url": url})
+    if not opened:
+        return ToolExecution.error("Browser did not confirm opening the search URL.", data={"query": query, "browser_url": url})
+    return ToolExecution.success(
+        "Browser search opened.",
+        data={"query": query, "browser_url": url, "browser_opened": True},
+        verification={"verified": True, "external_ui_opened": True},
     )
+
+
+def _browser_fallback(query: str, provider: WebSearchProvider) -> ToolExecution:
     return ToolExecution.not_configured(
-        message,
+        "Web/Search is not configured. Use browser.open_search explicitly or configure SearXNG.",
         data={
             "provider": "browser_fallback",
             "query": query,
-            "browser_url": url,
-            "browser_opened": opened,
+            "browser_url": provider.browser_fallback_url(query),
+            "browser_opened": False,
+            "suggested_tool": "browser.open_search",
             "results": [],
             "summary_generated": False,
         },

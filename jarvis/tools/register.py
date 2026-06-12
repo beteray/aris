@@ -67,7 +67,19 @@ from jarvis.tools.browser_research import (
     browser_research_tool,
     browser_search_tool,
 )
-from jarvis.tools.web_tools import fact_check_tool, news_summary_tool, research_summary_tool, web_search_tool
+from jarvis.tools.web_tools import browser_open_search_tool, fact_check_tool, news_summary_tool, research_summary_tool, web_search_tool
+from jarvis.tools.web_research import (
+    web_freshness_check_tool,
+    web_live_smoke_test_tool,
+    web_open_search_fallback_tool,
+    web_provider_config_status_tool,
+    web_provider_status_tool,
+    web_rank_sources_tool,
+    web_read_page_tool,
+    web_research_tool,
+    web_searxng_status_tool,
+    web_setup_instructions_tool,
+)
 from jarvis.tools.coding import (
     coding_check_requirements_tool,
     coding_project_info_tool,
@@ -101,7 +113,7 @@ from jarvis.tools.file_manager import (
     file_zip_tool,
 )
 from jarvis.tools.macros import list_macros_tool, set_macro_tool
-from jarvis.tools.memory_tools import save_correction_memory_tool
+from jarvis.tools.memory_tools import list_memories_tool, save_correction_memory_tool, save_memory_tool
 from jarvis.tools.notes import create_note_tool, list_notes_tool
 from jarvis.tools.phase6 import (
     mode_focus_plan_tool,
@@ -126,6 +138,14 @@ from jarvis.tools.screen import (
     screen_explain_visible_error_tool,
     screen_screenshot_request_tool,
     screen_status_tool,
+)
+from jarvis.tools.responsiveness import (
+    gui_active_request_tool,
+    gui_cancel_request_tool,
+    gui_status_tool,
+    model_start_ollama_tool,
+    model_status_tool,
+    model_warmup_tool,
 )
 from jarvis.tools.smart_home import (
     smart_home_activate_scene_tool,
@@ -280,6 +300,24 @@ def register_phase2_tools(registry: ToolRegistry) -> None:
             risk=RiskLevel.LOW_RISK,
             required_mode=PermissionMode.ASSIST,
             handler=save_correction_memory_tool,
+        )
+    )
+    registry.register(
+        ToolSpec(
+            name="memory.save",
+            description="Save a local structured memory through the Action Broker.",
+            risk=RiskLevel.LOW_RISK,
+            required_mode=PermissionMode.ASSIST,
+            handler=save_memory_tool,
+        )
+    )
+    registry.register(
+        ToolSpec(
+            name="memory.list",
+            description="List local structured memories.",
+            risk=RiskLevel.READ_ONLY,
+            required_mode=PermissionMode.SAFE,
+            handler=list_memories_tool,
         )
     )
 
@@ -522,6 +560,18 @@ def register_phase5_tools(registry: ToolRegistry) -> None:
         ("browser.extract_links", "Extract links from an explicit http/https page URL.", browser_extract_links_tool),
         ("browser.research", "Collect search results through configured SearXNG.", browser_research_tool),
         ("web.search", "Search current information through SearXNG or an honest browser fallback.", web_search_tool),
+        ("web.research", "Run source-based research through configured SearXNG and safe public page reads.", web_research_tool),
+        ("web.read_page", "Read an explicit public http/https page with SSRF protection.", web_read_page_tool),
+        ("web.rank_sources", "Rank supplied sources without fetching them.", web_rank_sources_tool),
+        ("web.freshness_check", "Detect freshness requirements and report known source dates.", web_freshness_check_tool),
+        ("web.provider_status", "Probe the configured web research provider.", web_provider_status_tool),
+        ("web.searxng_status", "Probe the configured SearXNG endpoint.", web_searxng_status_tool),
+        ("web.live_smoke_test", "Run an explicit live SearXNG and research smoke test.", web_live_smoke_test_tool),
+        ("web.setup_instructions", "Show SearXNG setup instructions without changing the system.", web_setup_instructions_tool),
+        ("web.setup_searxng_help", "Show safe local SearXNG setup help.", web_setup_instructions_tool),
+        ("web.check_searxng", "Probe the configured SearXNG endpoint.", web_searxng_status_tool),
+        ("web.live_research_verify", "Verify live research with real public sources and citations.", web_live_smoke_test_tool),
+        ("web.provider_config_status", "Read provider configuration status without a network probe.", web_provider_config_status_tool),
         ("news.summary", "Collect and summarize current news only from returned search results.", news_summary_tool),
         ("fact_check", "Collect current sources for a fact check without inventing a verdict.", fact_check_tool),
         ("research.summary", "Collect current research sources through configured search.", research_summary_tool),
@@ -547,6 +597,24 @@ def register_phase5_tools(registry: ToolRegistry) -> None:
             risk=RiskLevel.MEDIUM_RISK,
             required_mode=PermissionMode.CONTROL,
             handler=screen_screenshot_request_tool,
+        )
+    )
+    registry.register(
+        ToolSpec(
+            name="browser.open_search",
+            description="Open an explicit search query in the default browser.",
+            risk=RiskLevel.LOW_RISK,
+            required_mode=PermissionMode.ASSIST,
+            handler=browser_open_search_tool,
+        )
+    )
+    registry.register(
+        ToolSpec(
+            name="web.open_search_fallback",
+            description="Explicitly open a visible browser search without claiming research.",
+            risk=RiskLevel.LOW_RISK,
+            required_mode=PermissionMode.ASSIST,
+            handler=web_open_search_fallback_tool,
         )
     )
     registry.register(
@@ -673,6 +741,38 @@ def register_advanced_pack_tools(registry: ToolRegistry) -> None:
         ("goals.set_status", "Update a local goal status.", goals_set_status_tool),
     ]
     for name, description, handler in low_risk_tools:
+        registry.register(
+            ToolSpec(
+                name=name,
+                description=description,
+                risk=RiskLevel.LOW_RISK,
+                required_mode=PermissionMode.ASSIST,
+                handler=handler,
+            )
+        )
+
+
+def register_responsiveness_tools(registry: ToolRegistry) -> None:
+    read_only_tools = [
+        ("model.status", "Read cached Ollama server and model warmup status.", model_status_tool),
+        ("gui.status", "Read cached GUI responsiveness state.", gui_status_tool),
+        ("gui.active_request", "Read the active GUI chat request state.", gui_active_request_tool),
+        ("gui.cancel_request", "Cancel GUI waiting and ignore a late worker result.", gui_cancel_request_tool),
+    ]
+    for name, description, handler in read_only_tools:
+        registry.register(
+            ToolSpec(
+                name=name,
+                description=description,
+                risk=RiskLevel.READ_ONLY,
+                required_mode=PermissionMode.SAFE,
+                handler=handler,
+            )
+        )
+    for name, description, handler in [
+        ("model.start_ollama", "Schedule local-only Ollama startup in the background.", model_start_ollama_tool),
+        ("model.warmup", "Schedule installed fast/chat model warmup in the background.", model_warmup_tool),
+    ]:
         registry.register(
             ToolSpec(
                 name=name,
@@ -860,3 +960,36 @@ def register_file_tools(registry: ToolRegistry) -> None:
             handler=file_permanent_delete_tool,
         )
     )
+
+
+def register_windows_runtime_tools(registry: ToolRegistry) -> None:
+    from jarvis.tools.windows_runtime import (
+        runtime_status_tool,
+        runtime_start_tool,
+        runtime_stop_tool,
+        runtime_restart_tool,
+        runtime_logs_tool,
+        runtime_autostart_status_tool,
+        runtime_enable_autostart_tool,
+        runtime_disable_autostart_tool,
+        runtime_package_status_tool,
+        runtime_tray_status_tool,
+        runtime_open_logs_tool,
+        runtime_open_gui_tool,
+        runtime_open_tray_tool,
+        runtime_diagnostics_tool,
+    )
+    registry.register(ToolSpec("runtime.status", "Collect read-only runtime status.", RiskLevel.READ_ONLY, PermissionMode.SAFE, runtime_status_tool))
+    registry.register(ToolSpec("runtime.start", "Start backend server.", RiskLevel.MEDIUM_RISK, PermissionMode.CONTROL, runtime_start_tool))
+    registry.register(ToolSpec("runtime.stop", "Stop backend server.", RiskLevel.MEDIUM_RISK, PermissionMode.CONTROL, runtime_stop_tool))
+    registry.register(ToolSpec("runtime.restart", "Restart backend server.", RiskLevel.MEDIUM_RISK, PermissionMode.CONTROL, runtime_restart_tool))
+    registry.register(ToolSpec("runtime.logs", "Get path to runtime logs.", RiskLevel.READ_ONLY, PermissionMode.SAFE, runtime_logs_tool))
+    registry.register(ToolSpec("runtime.autostart_status", "Read autostart enablement.", RiskLevel.READ_ONLY, PermissionMode.SAFE, runtime_autostart_status_tool))
+    registry.register(ToolSpec("runtime.enable_autostart", "Enable autostart shortcut.", RiskLevel.MEDIUM_RISK, PermissionMode.CONTROL, runtime_enable_autostart_tool))
+    registry.register(ToolSpec("runtime.disable_autostart", "Disable autostart shortcut.", RiskLevel.MEDIUM_RISK, PermissionMode.CONTROL, runtime_disable_autostart_tool))
+    registry.register(ToolSpec("runtime.package_status", "Read packaging status.", RiskLevel.READ_ONLY, PermissionMode.SAFE, runtime_package_status_tool))
+    registry.register(ToolSpec("runtime.tray_status", "Read tray icon status.", RiskLevel.READ_ONLY, PermissionMode.SAFE, runtime_tray_status_tool))
+    registry.register(ToolSpec("runtime.open_logs", "Open runtime logs folder.", RiskLevel.READ_ONLY, PermissionMode.SAFE, runtime_open_logs_tool))
+    registry.register(ToolSpec("runtime.open_gui", "Restore GUI window.", RiskLevel.READ_ONLY, PermissionMode.SAFE, runtime_open_gui_tool))
+    registry.register(ToolSpec("runtime.open_tray", "Read tray integration state.", RiskLevel.READ_ONLY, PermissionMode.SAFE, runtime_open_tray_tool))
+    registry.register(ToolSpec("runtime.diagnostics", "Run runtime diagnostics.", RiskLevel.READ_ONLY, PermissionMode.SAFE, runtime_diagnostics_tool))
