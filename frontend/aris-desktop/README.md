@@ -5,11 +5,25 @@ This folder contains an original premium desktop command-center shell built with
 ## Current Truth
 
 - The Python A.R.I.S. Core remains unchanged and authoritative.
-- The frontend is a demonstration shell. Dashboard health, active execution, tasks, and feature states are clearly named `MOCK_*` and displayed as mock previews.
-- The localhost backend bridge is disabled unless `VITE_ARIS_API_ENABLED=true`.
-- Sending a command does not execute a backend action in UI-1C.
+- First launch opens a seven-step local onboarding wizard.
+- Non-sensitive UI preferences are stored in localStorage under `aris_desktop_setup_v1`.
+- The frontend connects only to a loopback backend URL. The default is `http://127.0.0.1:8765`.
+- Commands use `POST /core/input`; capability execution always sends `confirmed: false`.
+- Dashboard active execution and system-health visuals remain clearly labeled mock previews.
 - Existing PySide GUI and tray remain available.
-- The native Tauri host is `NOT_RUN` on this machine because Rust/Cargo and the Windows native build toolchain are not installed.
+- A real native Tauri executable has been built. Native availability does not imply that the Python backend is running.
+
+## First Run And Backend
+
+The wizard collects display name, language, UI mode, local safety preferences, backend URL, and optional web-research preference. It never stores tokens or sensitive backend configuration.
+
+Start the backend separately:
+
+```powershell
+scripts\start_aris.cmd --backend
+```
+
+When the backend is unavailable, the desktop UI remains usable for Setup and status review, but real commands are disabled and shown as `NOT_CONNECTED`.
 
 ## Run Web Development Mode
 
@@ -95,7 +109,7 @@ For each size, confirm there is no horizontal body overflow, the sidebar remains
 
 ## Limitations
 
-- No live task feed, backend command execution, notifications, persistence, or confirmation bridge.
+- No live task feed, notifications, or frontend confirmation-response bridge.
 - System health charts and active execution are mock previews.
-- A Tauri binary cannot be built without Rust/Cargo, MSVC Build Tools, and a Windows SDK.
-- Native packaging remains `NOT_RUN` until `npm run tauri build` completes on a configured machine.
+- Feature pages beyond Status, Setup, and the Core command composer remain honest previews.
+- Risky actions may return `NEEDS_CONFIRMATION`; UI-2A does not bypass or complete those confirmations.

@@ -265,6 +265,7 @@ def _check_readme(root: Path, results: list[AuditCheck]) -> None:
         "check_phase7.py",
         "check_setup.py",
         "check_advanced_pack.py",
+        "check_desktop_onboarding.py",
         "check_tauri_native_readiness.py",
         "audit_project.py",
     ]

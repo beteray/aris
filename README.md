@@ -668,3 +668,11 @@ scripts\check_tauri_native.cmd
 ```
 
 The readiness result may be `PARTIAL` with native build `NOT_RUN` when React builds correctly but Rust/Cargo, MSVC Build Tools, or the Windows SDK are missing.
+
+UI-2A adds a first-run desktop setup wizard, real loopback backend status, and a safe bridge to A.R.I.S. Core. Run its focused checker with:
+
+```powershell
+.\.venv\Scripts\python.exe tools\check_desktop_onboarding.py
+```
+
+The desktop bridge defaults to `http://127.0.0.1:8765`, rejects non-loopback backend URLs, routes commands through `/core/input`, and never sends `confirmed=true`.

@@ -8,7 +8,7 @@ export const NAV_ITEMS = [
   ["Files", Files], ["Automation", Blocks], ["Status", ChartNoAxesCombined], ["Settings", Settings],
 ] as const;
 
-export function Sidebar({ page, onPage }: { page: string; onPage: (page: string) => void }) {
+export function Sidebar({ page, onPage, displayName }: { page: string; onPage: (page: string) => void; displayName: string }) {
   const reducedMotion = useReducedMotionFlag();
   return <aside className="sidebar">
     <div className="brand"><div className="brand-mark"><Bot size={18} /></div><div><strong>A.R.I.S.</strong><span>Adaptive Reasoning<br />& Integrated System</span></div></div>
@@ -16,6 +16,6 @@ export function Sidebar({ page, onPage }: { page: string; onPage: (page: string)
       {page === label && <motion.span layoutId="nav-highlight" className="nav-highlight" transition={{ duration: reducedMotion ? 0 : .2 }} />}
       <Icon size={16} /><span>{label}</span>
     </button>)}</nav>
-    <div className="sidebar-bottom"><ProfileCard /></div>
+    <div className="sidebar-bottom"><ProfileCard displayName={displayName} onOpenSetup={() => onPage("Settings")} /></div>
   </aside>;
 }

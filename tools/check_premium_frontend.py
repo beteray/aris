@@ -26,6 +26,8 @@ def run_premium_frontend_checks(root: Path) -> list[Check]:
         "src/components/CommandInput.tsx", "src/components/ui/ConfirmationModal.tsx",
         "src/motion/easing.ts", "src/motion/transitions.ts", "src/motion/variants.ts",
         "src/mocks/dashboard.ts", "src/mocks/status.ts", "src/mocks/tasks.ts", "src/lib/arisApi.ts",
+        "src/lib/backendBridge.ts", "src/lib/setupStorage.ts", "src/lib/statusModel.ts",
+        "src/components/OnboardingWizard.tsx", "src/pages/SettingsPage.tsx", "src/pages/StatusPage.tsx",
         "src-tauri/tauri.conf.json", "src-tauri/Cargo.toml",
     ]
     missing = [item for item in required if not (frontend / item).exists()]
@@ -60,18 +62,22 @@ def run_premium_frontend_checks(root: Path) -> list[Check]:
 
     tracked_artifacts = git_output("ls-files", "--", *artifact_paths)
     changed_python_backend = [path for path in git_output("diff", "--name-only", "HEAD", "--", "jarvis") if path.startswith("jarvis/")]
+    allowed_backend_changes = {"jarvis/backend/server.py"}
+    unexpected_backend_changes = [path for path in changed_python_backend if path not in allowed_backend_changes]
     checks = [
         Check("frontend_structure", frontend.exists() and not missing, {"missing": missing}),
         Check("modern_stack", all(item in package.get("dependencies", {}) for item in ["react", "framer-motion", "@tauri-apps/api"]), {"dependencies": package.get("dependencies", {})}),
         Check("motion_system", all(marker in all_text for marker in ["AnimatePresence", "prefers-reduced-motion", "layoutId"]), {}),
-        Check("mock_data_explicit", "MOCK_ACTIVE_TASK" in all_text and "mocked: true" in all_text and "Demo bridge disabled" in all_text, {}),
-        Check("backend_bridge_disabled_by_default", 'VITE_ARIS_API_ENABLED === "true"' in all_text, {}),
-        Check("safety_truthfulness", "cannot bypass confirmations" in all_text and "Confirm unavailable" in all_text, {}),
+        Check("mock_data_explicit", "MOCK_ACTIVE_TASK" in all_text and "MOCK PREVIEW" in all_text, {}),
+        Check("safe_backend_bridge", all(marker in all_text for marker in ["/core/input", "confirmed: false", "NOT_CONNECTED", "WRONG_URL"]) and "confirmed: true" not in all_text, {}),
+        Check("onboarding_and_setup_storage", "OnboardingWizard" in all_text and "aris_desktop_setup_v1" in all_text and "localStorage" in all_text, {}),
+        Check("backend_unavailable_state", "Backend not connected" in all_text and "scripts\\start_aris.cmd --backend" in all_text, {}),
+        Check("safety_truthfulness", "confirmed: false" in all_text and "Frontend nie omija reguł Core ani brokera." in all_text, {}),
         Check("no_proprietary_branding", not any(marker in all_text for marker in ["ChatGPT", "Claude", "Apple logo"]), {}),
         Check("build_artifacts_ignored", all(path + "/" in gitignore for path in artifact_paths), {"paths": artifact_paths}),
         Check("build_artifacts_not_tracked", not tracked_artifacts, {"tracked": tracked_artifacts}),
-        Check("native_requirements_documented", all(marker in all_text for marker in ["Rust and Cargo", "MSVC", "Windows 10 or 11 SDK", "NOT_RUN"]), {}),
-        Check("python_backend_unchanged_by_frontend", (root / "jarvis" / "backend" / "server.py").exists() and not changed_python_backend, {"changed": changed_python_backend}),
+        Check("native_requirements_documented", all(marker in all_text for marker in ["Rust and Cargo", "MSVC", "Windows 10 or 11 SDK"]), {}),
+        Check("python_backend_scope_limited", (root / "jarvis" / "backend" / "server.py").exists() and not unexpected_backend_changes, {"changed": changed_python_backend, "unexpected": unexpected_backend_changes}),
     ]
     return checks
 

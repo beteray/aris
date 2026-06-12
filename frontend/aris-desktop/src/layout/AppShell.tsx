@@ -1,16 +1,49 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CommandInput } from "../components/CommandInput";
+import { OnboardingWizard } from "../components/OnboardingWizard";
+import { PageTransition } from "../components/PageTransition";
 import { Sidebar } from "../components/Sidebar";
 import { TopBar } from "../components/TopBar";
-import { PageTransition } from "../components/PageTransition";
+import { useReducedMotionFlag } from "../hooks/useReducedMotionFlag";
+import { testBackendConnection, type BackendSnapshot, type BridgeConnectionStatus } from "../lib/backendBridge";
+import { buildDesktopStatus } from "../lib/statusModel";
+import { loadSetupPreferences, resetSetupPreferences, saveSetupPreferences, type SetupPreferences } from "../lib/setupStorage";
+import { appEntrance } from "../motion/variants";
 import { DashboardPage } from "../pages/DashboardPage";
 import { FeaturePage } from "../pages/FeaturePage";
-import { appEntrance } from "../motion/variants";
-import { useReducedMotionFlag } from "../hooks/useReducedMotionFlag";
+import { SettingsPage } from "../pages/SettingsPage";
+import { StatusPage } from "../pages/StatusPage";
 
 export function AppShell() {
   const [page, setPage] = useState("Dashboard");
+  const [preferences, setPreferences] = useState(loadSetupPreferences);
+  const [connection, setConnection] = useState<BridgeConnectionStatus>("NOT_CONNECTED");
+  const [snapshot, setSnapshot] = useState<BackendSnapshot | null>(null);
   const reducedMotion = useReducedMotionFlag();
-  return <motion.div className="app-frame" variants={appEntrance} initial={reducedMotion ? false : "hidden"} animate="show"><Sidebar page={page} onPage={setPage} /><main className="main-shell"><TopBar /><div className="page-viewport"><AnimatePresence mode="wait"><PageTransition key={page}>{page === "Dashboard" ? <DashboardPage /> : <FeaturePage page={page} />}</PageTransition></AnimatePresence></div><CommandInput /></main></motion.div>;
+  const refresh = useCallback(async (backendUrl = preferences.backendUrl) => {
+    const result = await testBackendConnection(backendUrl);
+    setConnection(result.connection);
+    setSnapshot(result.data);
+  }, [preferences.backendUrl]);
+  useEffect(() => { if (preferences.completed) void refresh(); }, [preferences.completed, refresh]);
+  const status = useMemo(() => buildDesktopStatus(connection, snapshot), [connection, snapshot]);
+  function savePreferences(value: SetupPreferences) {
+    saveSetupPreferences(value);
+    setPreferences(value);
+    void refresh(value.backendUrl);
+  }
+  function resetPreferences() {
+    setPreferences(resetSetupPreferences());
+    setConnection("NOT_CONNECTED");
+    setSnapshot(null);
+    setPage("Dashboard");
+  }
+  function renderPage() {
+    if (page === "Dashboard") return <DashboardPage status={status} displayName={preferences.displayName} onRetry={() => void refresh()} onOpenSetup={() => setPage("Settings")} />;
+    if (page === "Status") return <StatusPage status={status} />;
+    if (page === "Settings") return <SettingsPage preferences={preferences} status={status} onSave={savePreferences} onReset={resetPreferences} />;
+    return <FeaturePage page={page} connected={connection === "CONNECTED"} onOpenSetup={() => setPage("Settings")} />;
+  }
+  return <><motion.div className="app-frame" variants={appEntrance} initial={reducedMotion ? false : "hidden"} animate="show"><Sidebar page={page} onPage={setPage} displayName={preferences.displayName} /><main className="main-shell"><TopBar connection={connection} /><div className="page-viewport"><AnimatePresence mode="wait"><PageTransition key={page}>{renderPage()}</PageTransition></AnimatePresence></div><CommandInput backendUrl={preferences.backendUrl} connected={connection === "CONNECTED"} onOpenSetup={() => setPage("Settings")} /></main></motion.div>{!preferences.completed && <OnboardingWizard initial={preferences} onComplete={savePreferences} />}</>;
 }

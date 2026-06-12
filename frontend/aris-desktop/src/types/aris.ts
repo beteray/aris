@@ -1,4 +1,4 @@
-export type FeatureStatus = "OK" | "PARTIAL" | "NOT_RUN" | "NOT_CONFIGURED" | "COMING_SOON" | "FAILED";
+export type FeatureStatus = "OK" | "WORKING" | "PARTIAL" | "NOT_RUN" | "NOT_CONNECTED" | "WRONG_URL" | "TESTING" | "NOT_CONFIGURED" | "DISABLED" | "COMING_SOON" | "FAILED" | "UNAVAILABLE" | "RUNNING" | "STOPPED" | "UNKNOWN" | "SKIPPED_LIVE" | "NEEDS_CONFIRMATION" | "UNSUPPORTED";
 
 export interface FeatureState {
   name: string;

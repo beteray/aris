@@ -56,6 +56,10 @@ class ReadinessCheck:
 
 def _command_version(name: str, *version_args: str) -> tuple[bool, str, str | None]:
     executable = shutil.which(name)
+    if not executable and name in {"rustc", "cargo", "rustup"}:
+        rustup_candidate = Path.home() / ".cargo" / "bin" / f"{name}.exe"
+        if rustup_candidate.exists():
+            executable = str(rustup_candidate)
     if not executable:
         return False, "", None
     result = run_process([executable, *version_args], timeout=15)
@@ -99,6 +103,7 @@ def run_tauri_native_readiness_checks(root: Path) -> dict[str, Any]:
     tauri_dir = frontend / "src-tauri"
     tauri_config = tauri_dir / "tauri.conf.json"
     cargo_toml = tauri_dir / "Cargo.toml"
+    native_executable = tauri_dir / "target" / "release" / "aris-desktop.exe"
 
     checks: list[ReadinessCheck] = []
     failed_reasons: list[str] = []
@@ -303,9 +308,22 @@ def run_tauri_native_readiness_checks(root: Path) -> dict[str, Any]:
     else:
         readiness_status = "OK"
 
+    native_build_status = "OK" if native_executable.exists() and native_executable.stat().st_size > 0 else "NOT_RUN"
+    checks.append(
+        ReadinessCheck(
+            "native_executable",
+            native_build_status,
+            "A non-empty native release executable exists." if native_build_status == "OK" else "No native release executable was verified.",
+            {
+                "path": str(native_executable),
+                "size_bytes": native_executable.stat().st_size if native_executable.exists() else 0,
+            },
+        )
+    )
+
     return {
         "overall_status": readiness_status,
-        "native_build_status": "NOT_RUN",
+        "native_build_status": native_build_status,
         "native_build_attempted": False,
         "message": (
             "Native build readiness is complete; run npm run tauri build explicitly."
