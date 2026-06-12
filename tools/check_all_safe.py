@@ -37,6 +37,10 @@ def main() -> int:
         root / "docs" / "SEARXNG_SETUP.md",
         root / "scripts" / "check_searxng.cmd",
         root / "scripts" / "setup_searxng_env.cmd",
+        root / "tools" / "check_premium_frontend.py",
+        root / "frontend" / "aris-desktop" / "package.json",
+        root / "frontend" / "aris-desktop" / "src" / "App.tsx",
+        root / "frontend" / "aris-desktop" / "README.md",
         root / "data" / "app_registry.example.json",
         root / "data" / "app_aliases.example.json",
     ]

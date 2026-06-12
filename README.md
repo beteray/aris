@@ -644,3 +644,18 @@ Run the focused checker with:
 ```powershell
 .\.venv\Scripts\python.exe tools\check_responsiveness.py
 ```
+
+## A.R.I.S. Premium Tauri Frontend Shell
+
+An independent premium desktop shell is available in `frontend/aris-desktop`. It uses Tauri, React, TypeScript, Tailwind CSS, and Framer Motion while keeping the Python Core, PySide GUI, tray, ActionBroker, and confirmation safety unchanged.
+
+The shell currently uses clearly marked mock dashboard/task data. Its localhost backend bridge is disabled by default and command execution is not connected in UI-1B.
+
+```powershell
+cd frontend\aris-desktop
+npm install
+npm run dev
+npm run build
+```
+
+Building the native Tauri host additionally requires Rust/Cargo and official Tauri prerequisites.
