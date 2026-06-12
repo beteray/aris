@@ -7,8 +7,10 @@ import { PageTransition } from "../components/PageTransition";
 import { DashboardPage } from "../pages/DashboardPage";
 import { FeaturePage } from "../pages/FeaturePage";
 import { appEntrance } from "../motion/variants";
+import { useReducedMotionFlag } from "../hooks/useReducedMotionFlag";
 
 export function AppShell() {
   const [page, setPage] = useState("Dashboard");
-  return <motion.div className="app-frame" variants={appEntrance} initial="hidden" animate="show"><Sidebar page={page} onPage={setPage} /><main className="main-shell"><TopBar /><div className="page-viewport"><AnimatePresence mode="wait"><PageTransition key={page}>{page === "Dashboard" ? <DashboardPage /> : <FeaturePage page={page} />}</PageTransition></AnimatePresence></div><CommandInput /></main></motion.div>;
+  const reducedMotion = useReducedMotionFlag();
+  return <motion.div className="app-frame" variants={appEntrance} initial={reducedMotion ? false : "hidden"} animate="show"><Sidebar page={page} onPage={setPage} /><main className="main-shell"><TopBar /><div className="page-viewport"><AnimatePresence mode="wait"><PageTransition key={page}>{page === "Dashboard" ? <DashboardPage /> : <FeaturePage page={page} />}</PageTransition></AnimatePresence></div><CommandInput /></main></motion.div>;
 }

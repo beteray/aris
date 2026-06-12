@@ -9,4 +9,5 @@ logs/*.jsonl
 *.egg-info/
 frontend/aris-desktop/node_modules/
 frontend/aris-desktop/dist/
+frontend/aris-desktop/.vite/
 frontend/aris-desktop/src-tauri/target/
