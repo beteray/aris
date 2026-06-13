@@ -731,3 +731,11 @@ Run the CORE-4A smoke tester to verify the TaskEngine, Planner, and Matcher:
 ```powershell
 .\.venv\Scripts\python.exe tools\check_universal_task_engine.py
 ```
+
+### CORE-4B: Tool Builder Foundation
+
+Run the CORE-4B checker to verify the deterministic Tool Builder planner:
+
+```powershell
+.\.venv\Scripts\python.exe tools\check_tool_builder.py
+```

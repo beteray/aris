@@ -11,6 +11,7 @@ from jarvis.core.capability_registry import Capability, CapabilityRegistry
 from jarvis.core.daily_ux import DailyUxService
 from jarvis.core.result import CoreResult, CoreStatus, normalize_result
 from jarvis.core.task_engine import TaskEngine
+from jarvis.core.tool_builder import ToolBuilder
 
 
 SUPPORTED_SOURCES = {"text", "cli", "gui", "api", "voice", "android"}
@@ -28,6 +29,7 @@ class ArisCore:
             registry=self.capabilities,
             job_store=runtime.jobs,
         )
+        self.tool_builder = ToolBuilder()
 
     def refresh_capabilities(self) -> None:
         self.capabilities = CapabilityRegistry()

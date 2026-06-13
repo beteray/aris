@@ -74,6 +74,13 @@ class TaskEngineRequest(BaseModel):
     domain: str = "unknown"
 
 
+class ToolBuilderPlanRequest(BaseModel):
+    step_id: str
+    capability_id_needed: str
+    description: str
+    build_contract: dict[str, Any] | None = None
+
+
 class ModelRouteRequest(BaseModel):
     task: str
 
@@ -394,6 +401,7 @@ def task_engine_submit(request: TaskEngineRequest) -> dict[str, Any]:
         goal=request.goal,
         domain=request.domain,
     )
+    _inject_build_plans(runtime.aris_core().tool_builder, result)
     return {"status": "OK", "task": result}
 
 
@@ -409,7 +417,100 @@ def task_engine_plan(request: TaskEngineRequest) -> dict[str, Any]:
         goal=request.goal,
         domain=request.domain,
     )
+    _inject_build_plans(runtime.aris_core().tool_builder, result)
     return {"status": "OK", "task": result}
+
+
+def _inject_build_plans(tool_builder: Any, result: dict[str, Any]) -> None:
+    from jarvis.core.universal_task import MissingCapabilityRequest, ToolBuildContract, BuildType
+    if result.get("status") == "BLOCKED" and "missing_capabilities" in result:
+        plans = []
+        for m in result["missing_capabilities"]:
+            contract_dict = m.get("build_contract")
+            contract = None
+            if contract_dict:
+                bt_val = contract_dict.get("build_type", "PYTHON_TOOL")
+                bt = BuildType(bt_val) if bt_val in [e.value for e in BuildType] else BuildType.PYTHON_TOOL
+                contract = ToolBuildContract(
+                    capability_id=contract_dict.get("capability_id", ""),
+                    tool_name=contract_dict.get("tool_name", ""),
+                    description=contract_dict.get("description", ""),
+                    inputs=contract_dict.get("inputs", []),
+                    outputs=contract_dict.get("outputs", []),
+                    build_type=bt,
+                    estimated_effort=contract_dict.get("estimated_effort", "unknown"),
+                    auto_buildable=contract_dict.get("auto_buildable", False),
+                )
+            req = MissingCapabilityRequest(
+                step_id=m.get("step_id", ""),
+                capability_id_needed=m.get("capability_id_needed", ""),
+                description=m.get("description", ""),
+                build_contract=contract,
+            )
+            plan = tool_builder.build_plan_from_request(req)
+            plans.append(plan.to_dict())
+        result["build_plans"] = plans
+
+
+@app.post("/tool-builder/plan")
+def tool_builder_plan(request: ToolBuilderPlanRequest) -> dict[str, Any]:
+    from jarvis.core.universal_task import MissingCapabilityRequest, ToolBuildContract
+
+    contract = None
+    if request.build_contract:
+        from jarvis.core.universal_task import BuildType
+        bt_val = request.build_contract.get("build_type", "PYTHON_TOOL")
+        bt = BuildType(bt_val) if bt_val in [e.value for e in BuildType] else BuildType.PYTHON_TOOL
+        contract = ToolBuildContract(
+            capability_id=request.build_contract.get("capability_id", ""),
+            tool_name=request.build_contract.get("tool_name", ""),
+            description=request.build_contract.get("description", ""),
+            inputs=request.build_contract.get("inputs", []),
+            outputs=request.build_contract.get("outputs", []),
+            build_type=bt,
+            estimated_effort=request.build_contract.get("estimated_effort", "unknown"),
+            auto_buildable=request.build_contract.get("auto_buildable", False)
+        )
+
+    mcr = MissingCapabilityRequest(
+        step_id=request.step_id,
+        capability_id_needed=request.capability_id_needed,
+        description=request.description,
+        build_contract=contract,
+    )
+
+    runtime = get_runtime()
+    tb = runtime.aris_core().tool_builder
+    plan = tb.build_plan_from_request(mcr)
+    return {"status": "OK", "plan": plan.to_dict()}
+
+
+@app.get("/tool-builder/plans")
+def tool_builder_plans() -> dict[str, Any]:
+    runtime = get_runtime()
+    tb = runtime.aris_core().tool_builder
+    plans = tb.get_all_plans()
+    return {"status": "OK", "plans": [p.to_dict() for p in plans]}
+
+
+@app.get("/tool-builder/plans/{plan_id}")
+def tool_builder_plan_get(plan_id: str) -> dict[str, Any]:
+    runtime = get_runtime()
+    tb = runtime.aris_core().tool_builder
+    plan = tb.get_plan(plan_id)
+    if not plan:
+        return {"status": "NOT_FOUND", "message": "Plan not found"}
+    return {"status": "OK", "plan": plan.to_dict()}
+
+
+@app.post("/tool-builder/plans/{plan_id}/cancel")
+def tool_builder_plan_cancel(plan_id: str) -> dict[str, Any]:
+    runtime = get_runtime()
+    tb = runtime.aris_core().tool_builder
+    plan = tb.cancel_plan(plan_id)
+    if not plan:
+        return {"status": "NOT_FOUND", "message": "Plan not found"}
+    return {"status": "OK", "plan": plan.to_dict()}
 
 
 @app.get("/aliases")

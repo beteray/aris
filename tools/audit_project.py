@@ -271,6 +271,7 @@ def _check_readme(root: Path, results: list[AuditCheck]) -> None:
         "check_frontend_backend_bridge.py",
         "check_job_system.py",
         "check_universal_task_engine.py",
+        "check_tool_builder.py",
         "audit_project.py",
     ]
     missing = [item for item in required if item not in readme]
