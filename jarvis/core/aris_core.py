@@ -10,6 +10,7 @@ from jarvis.core.brain import BrainPlanner
 from jarvis.core.capability_registry import Capability, CapabilityRegistry
 from jarvis.core.daily_ux import DailyUxService
 from jarvis.core.result import CoreResult, CoreStatus, normalize_result
+from jarvis.core.task_engine import TaskEngine
 
 
 SUPPORTED_SOURCES = {"text", "cli", "gui", "api", "voice", "android"}
@@ -23,11 +24,19 @@ class ArisCore:
         self._register_capabilities()
         self.agent_brain = AgentBrain(runtime, self.capabilities)
         self.daily = DailyUxService(runtime, self)
+        self.task_engine = TaskEngine(
+            registry=self.capabilities,
+            job_store=runtime.jobs,
+        )
 
     def refresh_capabilities(self) -> None:
         self.capabilities = CapabilityRegistry()
         self._register_capabilities()
         self.agent_brain.capability_registry = self.capabilities
+        self.task_engine = TaskEngine(
+            registry=self.capabilities,
+            job_store=self.runtime.jobs,
+        )
 
     def handle_user_input(
         self,
@@ -123,6 +132,43 @@ class ArisCore:
             return self.daily.jobs(source).to_dict()
         if capability_id == "daily.current_activity":
             return self.daily.jobs(source, current_only=True).to_dict()
+        if capability_id == "task.submit":
+            goal = str(arguments.get("goal") or arguments.get("text") or "")
+            domain = str(arguments.get("domain") or "unknown")
+            if not goal:
+                return CoreResult(
+                    status=CoreStatus.FAILED,
+                    message="task.submit wymaga parametru 'goal'.",
+                    source=source,
+                    capability_id=capability_id,
+                ).to_dict()
+            result = self.task_engine.submit(goal=goal, domain=domain)
+            status = CoreStatus.OK if result.get("status") in ("READY", "PARTIAL", "EXECUTING") else CoreStatus.PARTIAL
+            return CoreResult(
+                status=status,
+                message=f"Zadanie {'przesłane' if status == CoreStatus.OK else 'zablokowane'}: {result.get('status')}",
+                details={"task": result},
+                source=source,
+                capability_id=capability_id,
+            ).to_dict()
+        if capability_id == "task.plan_only":
+            goal = str(arguments.get("goal") or arguments.get("text") or "")
+            domain = str(arguments.get("domain") or "unknown")
+            if not goal:
+                return CoreResult(
+                    status=CoreStatus.FAILED,
+                    message="task.plan_only wymaga parametru 'goal'.",
+                    source=source,
+                    capability_id=capability_id,
+                ).to_dict()
+            result = self.task_engine.plan_only(goal=goal, domain=domain)
+            return CoreResult(
+                status=CoreStatus.OK,
+                message=f"Plan zadania ({result.get('status')})",
+                details={"task": result},
+                source=source,
+                capability_id=capability_id,
+            ).to_dict()
         if capability_id == "agent.understand_intent":
             return self.agent_brain.understand_result(
                 str(arguments.get("text") or arguments.get("goal") or self.runtime.context_stack.get("last_user_command") or ""),
@@ -235,6 +281,8 @@ class ArisCore:
             "zatrzymaj backend": ("runtime.stop", {}),
             "zrestartuj backend": ("runtime.restart", {}),
             "otworz logi": ("runtime.open_logs", {}),
+            "pokaz plan zadania": ("task.plan_only", {}),
+            "planuj zadanie": ("task.submit", {}),
             "emergency stop": ("core.stop", {}),
         }
         return routes.get(normalized)
@@ -318,6 +366,8 @@ class ArisCore:
         self._register("runtime.open_gui", "Status otwarcia GUI", "Raportuje stan GUI; przywracanie okna innego procesu pozostaje częściowe.", "windows_runtime", ["otwórz okno"], partial, RiskLevel.READ_ONLY, "runtime.open_gui")
         self._register("runtime.open_tray", "Otwarcie zasobnika", "Raportuje stan tray; Windows nie udostępnia bezpiecznego polecenia otwarcia zasobnika.", "windows_runtime", ["otwórz tray"], partial, RiskLevel.READ_ONLY, "runtime.open_tray")
         self._register("runtime.diagnostics", "Diagnostyka runtime", "Wykonuje diagnostykę stanu procesów runtime.", "windows_runtime", ["diagnostyka runtime"], ok, RiskLevel.READ_ONLY, "runtime.diagnostics")
+        self._register("task.submit", "Wyślij zadanie do UTE", "Planuje i wysyła dowolny cel użytkownika do Universal Task Engine.", "task_engine", ["wykonaj zadanie: ..."], ok, RiskLevel.READ_ONLY)
+        self._register("task.plan_only", "Podgląd planu UTE", "Planuje cel i sprawdza dostępne zdolności bez wykonywania.", "task_engine", ["zaplanuj zadanie: ..."], ok, RiskLevel.READ_ONLY)
 
 
     def _register(

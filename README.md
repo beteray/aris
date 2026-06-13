@@ -723,3 +723,11 @@ Run the focused honesty checker:
 ```powershell
 .\.venv\Scripts\python.exe tools\check_desktop_runtime_control.py
 ```
+
+### CORE-4A: Universal Task Engine
+
+Run the CORE-4A smoke tester to verify the TaskEngine, Planner, and Matcher:
+
+```powershell
+.\.venv\Scripts\python.exe tools\check_universal_task_engine.py
+```

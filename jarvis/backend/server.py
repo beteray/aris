@@ -69,6 +69,11 @@ class ConfirmRequest(BaseModel):
     pending_action_id: str | None = None
 
 
+class TaskEngineRequest(BaseModel):
+    goal: str
+    domain: str = "unknown"
+
+
 class ModelRouteRequest(BaseModel):
     task: str
 
@@ -372,6 +377,39 @@ def job_events(job_id: str) -> dict[str, Any]:
 @app.post("/jobs/{job_id}/cancel")
 def cancel_job(job_id: str) -> dict[str, Any]:
     return get_runtime().jobs.cancel(job_id)
+
+
+@app.post("/task-engine/submit")
+def task_engine_submit(request: TaskEngineRequest) -> dict[str, Any]:
+    """
+    Submit a goal to the Universal Task Engine.
+    Plans the task, matches capabilities, and submits to JobStore if possible.
+    Returns a UniversalTask dict with status and plan details.
+    BLOCKED = one or more capabilities are missing (see missing_capabilities).
+    EXECUTING = task was submitted to JobStore (see job_id).
+    Never injects confirmation inline; high-risk steps go through ActionBroker.
+    """
+    runtime = get_runtime()
+    result = runtime.aris_core().task_engine.submit(
+        goal=request.goal,
+        domain=request.domain,
+    )
+    return {"status": "OK", "task": result}
+
+
+@app.post("/task-engine/plan")
+def task_engine_plan(request: TaskEngineRequest) -> dict[str, Any]:
+    """
+    Preview what A.R.I.S. would do for a given goal, without executing.
+    Returns a planned + capability-matched UniversalTask dict.
+    Use this to show the user what steps will happen before submitting.
+    """
+    runtime = get_runtime()
+    result = runtime.aris_core().task_engine.plan_only(
+        goal=request.goal,
+        domain=request.domain,
+    )
+    return {"status": "OK", "task": result}
 
 
 @app.get("/aliases")

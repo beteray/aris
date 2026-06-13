@@ -17,6 +17,7 @@ def main() -> int:
         root / "jarvis" / "core" / "agent_brain.py",
         root / "tools" / "check_daily_ux.py",
         root / "tools" / "check_universal_agent.py",
+        root / "tools" / "check_universal_task_engine.py",
         root / "tools" / "check_windows_runtime.py",
         root / "tools" / "check_tray_runtime.py",
         root / "jarvis" / "backend" / "windows_runtime.py",

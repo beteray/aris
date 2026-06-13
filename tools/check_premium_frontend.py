@@ -69,6 +69,11 @@ def run_premium_frontend_checks(root: Path) -> list[Check]:
         "jarvis/backend/orchestrator.py",
         "jarvis/core/jobs.py",
         "jarvis/core/job_store.py",
+        "jarvis/core/aris_core.py",
+        "jarvis/core/capability_matcher.py",
+        "jarvis/core/task_engine.py",
+        "jarvis/core/task_planner.py",
+        "jarvis/core/universal_task.py",
     }
     unexpected_backend_changes = [path for path in changed_python_backend if path not in allowed_backend_changes]
     checks = [
