@@ -747,3 +747,17 @@ Run the CORE-4C checker to verify honest execution and ActionBroker routing:
 ```powershell
 .\.venv\Scripts\python.exe tools\check_no_fake_execution.py
 ```
+
+### CORE-5A: Honest Multi-Step Task Orchestration
+
+CORE-5A adds an ordered task state machine that executes only available safe/read-only
+steps through ActionBroker, pauses at confirmation or capability gaps, preserves real
+step results, and counts progress only from broker-backed completed steps. The current
+store is in memory; restart durability and automatic confirmation integration remain
+future work.
+
+See `docs/TASK_STATE_MACHINE.md` and run:
+
+```powershell
+.\.venv\Scripts\python.exe tools\check_task_state_machine.py
+```

@@ -19,6 +19,7 @@ from enum import Enum
 from typing import Any
 
 from jarvis.backend.permissions import RiskLevel
+from jarvis.core.task_state import TaskRecord
 
 
 # ---------------------------------------------------------------------------
@@ -199,6 +200,7 @@ class UniversalTask:
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     error: str | None = None
     missing_capabilities: list[MissingCapabilityRequest] = field(default_factory=list)
+    execution: TaskRecord | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -211,4 +213,5 @@ class UniversalTask:
             "created_at": self.created_at.isoformat(),
             "error": self.error,
             "missing_capabilities": [m.to_dict() for m in self.missing_capabilities],
+            "execution": self.execution.to_dict() if self.execution else None,
         }

@@ -200,15 +200,19 @@ def test_safe_read_only_success():
 
     result = engine.submit(goal="status", domain="core")
 
-    # Should execute and complete job as COMPLETED
+    # The first real step succeeds, but the second planned brain.plan step has
+    # no executable handler. The multi-step task must pause honestly.
     assert result["job_id"] is not None
     job = job_store.get(result["job_id"])
     assert job is not None
-    assert job.status == JobStatus.COMPLETED
-    assert result["status"] == "DONE"
+    assert job.status == JobStatus.UNSUPPORTED
+    assert result["status"] == "UNSUPPORTED"
     assert len(broker.calls) == 1
     assert broker.calls[0]["tool_name"] == "system.status"
     assert broker.calls[0]["confirmed"] is False  # Must NOT inline confirmed=True
+    assert result["execution"]["completed_steps"] == 1
+    assert result["execution"]["progress_percent"] == 50
+    assert result["execution"]["steps"][1]["gap_reason"] == "UNSUPPORTED"
 
 
 def test_safe_read_only_failure():
@@ -253,7 +257,7 @@ def main():
     check("Unconfigured capability submits job but completes as NOT_CONFIGURED", test_unconfigured_capability)
     check("Low risk (non-read-only) capability submits job but completes as NEEDS_CONFIRMATION", test_risky_capability_needs_confirmation)
     check("Capability with no tool name completes job as UNSUPPORTED", test_no_tool_name_unsupported)
-    check("Safe/read-only capability executes successfully through ActionBroker", test_safe_read_only_success)
+    check("Safe/read-only step executes through ActionBroker without faking later-step completion", test_safe_read_only_success)
     check("Safe/read-only capability failure updates job status to FAILED honestly", test_safe_read_only_failure)
 
     print()

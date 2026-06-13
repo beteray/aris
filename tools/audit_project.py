@@ -258,6 +258,38 @@ def _check_api_broker_safety(root: Path, results: list[AuditCheck]) -> None:
     )
 
 
+def _check_task_state_machine(root: Path, results: list[AuditCheck]) -> None:
+    required = [
+        root / "docs" / "TASK_STATE_MACHINE.md",
+        root / "jarvis" / "core" / "task_state.py",
+        root / "jarvis" / "core" / "task_orchestrator.py",
+        root / "tools" / "check_task_state_machine.py",
+    ]
+    missing = [str(path.relative_to(root)) for path in required if not path.exists()]
+    orchestrator_source = (
+        (root / "jarvis" / "core" / "task_orchestrator.py").read_text(encoding="utf-8")
+        if not missing
+        else ""
+    )
+    unsafe_confirmation = "confirmed=True" in orchestrator_source or "confirmed = True" in orchestrator_source
+    missing_paths = [
+        marker
+        for marker in ["_registry.get", "_broker.execute"]
+        if marker not in orchestrator_source
+    ]
+    _record(
+        results,
+        "audit_task_state_machine",
+        not missing and not unsafe_confirmation and not missing_paths,
+        "CORE-5A state machine files exist and require registry/broker paths without inline confirmation."
+        if not missing and not unsafe_confirmation and not missing_paths
+        else "CORE-5A state machine wiring or safety markers are missing.",
+        missing=missing,
+        unsafe_confirmation=unsafe_confirmation,
+        missing_paths=missing_paths,
+    )
+
+
 def _check_readme(root: Path, results: list[AuditCheck]) -> None:
     readme = (root / "README.md").read_text(encoding="utf-8", errors="ignore")
     required = [
@@ -272,6 +304,7 @@ def _check_readme(root: Path, results: list[AuditCheck]) -> None:
         "check_job_system.py",
         "check_universal_task_engine.py",
         "check_no_fake_execution.py",
+        "check_task_state_machine.py",
         "check_tool_builder.py",
         "audit_project.py",
     ]
@@ -295,6 +328,7 @@ def run_project_audit(root: Path) -> list[AuditCheck]:
     _check_config_and_secrets(root, results)
     _check_broker_logging(results)
     _check_api_broker_safety(root, results)
+    _check_task_state_machine(root, results)
     _check_readme(root, results)
     return results
 

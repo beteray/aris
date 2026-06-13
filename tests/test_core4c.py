@@ -143,8 +143,11 @@ def test_submit_safe_read_only_executed():
     assert result["job_id"] is not None
     job = job_store.get(result["job_id"])
     assert job is not None
-    assert job.status == JobStatus.COMPLETED
-    assert result["status"] == "DONE"
+    assert job.status == JobStatus.UNSUPPORTED
+    assert result["status"] == "UNSUPPORTED"
     assert len(broker.calls) == 1
     assert broker.calls[0]["tool_name"] == "system.status"
     assert broker.calls[0]["confirmed"] is False
+    assert result["execution"]["completed_steps"] == 1
+    assert result["execution"]["progress_percent"] == 50
+    assert result["execution"]["steps"][1]["gap_reason"] == "UNSUPPORTED"

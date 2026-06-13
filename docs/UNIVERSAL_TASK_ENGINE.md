@@ -157,3 +157,18 @@ Specification for a tool that A.R.I.S. could build or a plugin that could be ins
 - Does NOT fake capabilities as available.
 - Does NOT auto-build tools without user approval.
 - Does NOT rewrite the existing Job System (TASK-1).
+
+---
+
+## CORE-5A Execution Addendum
+
+`TaskPlan` matching remains the CORE-4A planning surface. Actual ordered execution is
+now delegated to the authoritative CORE-5A state machine described in
+`docs/TASK_STATE_MACHINE.md`.
+
+- Safe/read-only available steps execute through ActionBroker in order.
+- A later gap or confirmation pause preserves earlier broker-backed results.
+- Missing, partial, configured-only, reasoning-only, and non-executable steps are not
+  silently skipped or marked complete.
+- Task progress counts only real `SUCCESS` results recorded for completed steps.
+- Tool Builder remains plan-only.
