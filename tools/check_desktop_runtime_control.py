@@ -90,9 +90,10 @@ def run_desktop_runtime_control_checks(root: Path) -> list[Check]:
             {},
         ),
         Check(
-            "shipped_dashboard_has_honest_empty_state",
-            all(marker in dashboard for marker in ["VITE_ARIS_SHOW_MOCK_EXECUTION", "import.meta.env.DEV", "No active A.R.I.S. task yet.", "Job System v1"])
-            and "<ExecutionCard />" in dashboard,
+            "shipped_dashboard_has_real_job_feed",
+            all(marker in dashboard for marker in ["JobFeed", "jobs={jobs}", "connected={connected}"])
+            and "ExecutionCard" not in dashboard
+            and "MOCK_ACTIVE_TASK" not in dashboard,
             {},
         ),
         Check(
@@ -102,7 +103,7 @@ def run_desktop_runtime_control_checks(root: Path) -> list[Check]:
         ),
         Check(
             "ui_2b_a_scope_is_documented",
-            all(marker in docs for marker in ["UI-2B-A", "UI-2", "Runtime", "Job System v1"]),
+            all(marker in docs for marker in ["UI-2B-A", "UI-2", "Runtime", "TASK-1"]),
             {},
         ),
     ]

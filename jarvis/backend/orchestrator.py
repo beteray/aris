@@ -75,6 +75,7 @@ from jarvis.connectors.windows_connector import WindowsConnector
 from jarvis.connectors.windows_settings_connector import WindowsSettingsConnector
 from jarvis.internet.web_search import WebSearchProvider
 from jarvis.internet.research_agent import WebResearchAgent
+from jarvis.core.job_store import JobStore
 from jarvis.smart_home.entity_registry import EntityRegistry
 from jarvis.smart_home.home_assistant_client import HomeAssistantClient
 from jarvis.smart_home.private_vault import PrivateVault
@@ -152,6 +153,7 @@ class JarvisRuntime:
     voice_output: VoiceOutputInterface
     voice_router: VoiceCommandRouter
     health_monitor: HealthMonitor
+    jobs: JobStore
     _fast_status_cache: dict[str, Any] | None = field(default=None, repr=False)
     _fast_status_cached_at: float = field(default=0.0, repr=False)
     _aris_core: Any | None = field(default=None, repr=False)
@@ -174,7 +176,17 @@ class JarvisRuntime:
         context: dict[str, Any] | None = None,
         include_debug: bool = False,
     ) -> dict[str, Any]:
-        return self.aris_core().handle_user_input(text, source=source, context=context, include_debug=include_debug)
+        title = " ".join(text.strip().split())[:100] or "A.R.I.S. Core request"
+        job = self.jobs.create(title=title, command=text, source=source)
+        self.jobs.start(job.id)
+        try:
+            result = self.aris_core().handle_user_input(text, source=source, context=context, include_debug=include_debug)
+        except Exception as exc:
+            self.jobs.fail(job.id, str(exc))
+            raise
+        self.jobs.complete_from_core(job.id, result)
+        result["job_id"] = job.id
+        return result
 
     def handle_chat(self, message: str) -> dict[str, Any]:
         started = time.perf_counter()
@@ -448,12 +460,16 @@ class JarvisRuntime:
         confirmation_kind: str | None = None,
         pending_id: str | None = None,
     ) -> dict[str, Any]:
+        requested_pending_id = pending_id
         if confirmed is not True:
             result = self.action_queue.cancel_pending(pending_id=pending_id)
             if confirmed is None and result["status"] == "CANCELLED":
                 result["message"] = "Pending action cancelled because explicit confirmation was missing."
         else:
             result = self.action_queue.confirm_pending(confirmation_kind=confirmation_kind, pending_id=pending_id)
+        job = self.jobs.complete_confirmation(requested_pending_id, result)
+        if job is not None:
+            result["job_id"] = job.id
         self._update_context_from_queue_result(result)
         return result
 
@@ -569,6 +585,7 @@ class JarvisRuntime:
 def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
     config = load_config(root_dir)
     logger = JsonlLogger(config.logs_dir)
+    jobs = JobStore()
     memory = MemoryStore(config.db_path, logger=logger)
     trust_rules = TrustRulesStore(config.data_dir / "trust_rules.json", logger=logger)
     action_firewall = ActionFirewall(trust_rules)
@@ -818,4 +835,5 @@ def create_runtime(root_dir: Path | None = None) -> JarvisRuntime:
         voice_output=voice_output,
         voice_router=voice_router,
         health_monitor=health_monitor,
+        jobs=jobs,
     )

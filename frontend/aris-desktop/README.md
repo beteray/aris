@@ -13,7 +13,9 @@ This folder contains an original premium desktop command-center shell built with
 - The Tools page reads real Capability Registry metadata when connected.
 - Runtime, model, web, autostart, and tray status are read through Core capabilities.
 - Pending risky actions can be approved or rejected only through `/commands/confirm` with a backend-issued `pending_action_id`.
-- The shipped dashboard shows an honest empty task state until Job System v1 exists.
+- The dashboard and Tasks page show real in-memory jobs created by A.R.I.S. Core requests.
+- Job status, steps, progress, result, and structured events come from the backend JobStore.
+- Job cancellation is cooperative tracking cancellation only and never kills a process.
 - The execution demo remains available only with `VITE_ARIS_SHOW_MOCK_EXECUTION=true` in development and is labeled `MOCK PREVIEW`.
 - Existing PySide GUI and tray remain available.
 - A real native Tauri executable has been built. Native availability does not imply that the Python backend is running.
@@ -100,6 +102,7 @@ Run the focused bridge checker from the repository root:
 
 ```powershell
 .\.venv\Scripts\python.exe tools\check_frontend_backend_bridge.py
+.\.venv\Scripts\python.exe tools\check_job_system.py
 ```
 
 ## Design And Motion
@@ -122,7 +125,8 @@ For each size, confirm there is no horizontal body overflow, the sidebar remains
 
 ## Limitations
 
-- There is no live task feed. The shipped dashboard shows an empty state; the optional development execution preview is explicitly labeled.
+- Job history is currently in memory and resets when the backend process restarts.
+- Jobs wrap the existing synchronous Core request flow; background execution scheduling and process interruption are not implemented.
 - Start/Stop/Restart backend controls are not implemented in UI-2B-A. The UI only shows and copies the manual start command.
 - Feature pages beyond Dashboard, Status, Setup, Tools, and the Core command composer remain honest previews.
 - Confirmation is available only for backend responses containing a real `pending_action_id`. A missing ID stays visibly unavailable.

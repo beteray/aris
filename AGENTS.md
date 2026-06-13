@@ -17,4 +17,6 @@ Read this file before changing the project.
 
 UI-2B-A provides honest desktop status, manual backend-down guidance, and a de-mocked shipped dashboard. Full Start/Stop/Restart backend controls are not implemented yet.
 
+TASK-1 provides an in-memory Job System and a real live task feed for commands sent through A.R.I.S. Core. Job cancellation is cooperative tracking cancellation only; it must never kill an arbitrary process.
+
 The default dashboard must not display a fake active task. Demonstration execution UI may only appear behind an explicit development flag and must remain visibly labeled `MOCK PREVIEW`.

@@ -29,6 +29,7 @@ def run_premium_frontend_checks(root: Path) -> list[Check]:
         "src/lib/backendBridge.ts", "src/lib/setupStorage.ts", "src/lib/statusModel.ts",
         "src/components/OnboardingWizard.tsx", "src/pages/SettingsPage.tsx", "src/pages/StatusPage.tsx",
         "src/components/CoreResultPanel.tsx", "src/components/PendingActionModal.tsx", "src/pages/CapabilitiesPage.tsx",
+        "src/components/JobFeed.tsx", "src/pages/TasksPage.tsx",
         "src-tauri/tauri.conf.json", "src-tauri/Cargo.toml",
     ]
     missing = [item for item in required if not (frontend / item).exists()]
@@ -63,13 +64,19 @@ def run_premium_frontend_checks(root: Path) -> list[Check]:
 
     tracked_artifacts = git_output("ls-files", "--", *artifact_paths)
     changed_python_backend = [path for path in git_output("diff", "--name-only", "HEAD", "--", "jarvis") if path.startswith("jarvis/")]
-    allowed_backend_changes = {"jarvis/backend/server.py"}
+    allowed_backend_changes = {
+        "jarvis/backend/server.py",
+        "jarvis/backend/orchestrator.py",
+        "jarvis/core/jobs.py",
+        "jarvis/core/job_store.py",
+    }
     unexpected_backend_changes = [path for path in changed_python_backend if path not in allowed_backend_changes]
     checks = [
         Check("frontend_structure", frontend.exists() and not missing, {"missing": missing}),
         Check("modern_stack", all(item in package.get("dependencies", {}) for item in ["react", "framer-motion", "@tauri-apps/api"]), {"dependencies": package.get("dependencies", {})}),
         Check("motion_system", all(marker in all_text for marker in ["AnimatePresence", "prefers-reduced-motion", "layoutId"]), {}),
-        Check("mock_data_explicit", all(marker in all_text for marker in ["MOCK_ACTIVE_TASK", "MOCK PREVIEW", "VITE_ARIS_SHOW_MOCK_EXECUTION", "No active A.R.I.S. task yet."]), {}),
+        Check("mock_data_explicit", all(marker in all_text for marker in ["MOCK_ACTIVE_TASK", "MOCK PREVIEW", "VITE_ARIS_SHOW_MOCK_EXECUTION"]), {}),
+        Check("real_job_feed", all(marker in all_text for marker in ["LIVE TASK FEED", "getJobs", "selected.cancellable", "Backend disconnected - no live task data."]), {}),
         Check("safe_backend_bridge", all(marker in all_text for marker in ["/core/input", "confirmed: false", "NOT_CONNECTED", "WRONG_URL"]) and "confirmed: true" not in all_text, {}),
         Check("onboarding_and_setup_storage", "OnboardingWizard" in all_text and "aris_desktop_setup_v1" in all_text and "localStorage" in all_text, {}),
         Check("backend_unavailable_state", "Backend not connected" in all_text and "scripts\\start_aris.cmd --backend" in all_text, {}),

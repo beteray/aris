@@ -1,7 +1,7 @@
 import { DEFAULT_BACKEND_URL } from "./setupStorage";
 
 export type BridgeConnectionStatus = "CONNECTED" | "PARTIAL" | "NOT_CONNECTED" | "WRONG_URL";
-export type BackendActionStatus = "OK" | "SUCCESS" | "PARTIAL" | "FAILED" | "ERROR" | "NOT_CONFIGURED" | "NEEDS_CONFIRMATION" | "UNSUPPORTED" | "CANCELLED" | "NOT_CONNECTED";
+export type BackendActionStatus = "OK" | "SUCCESS" | "PARTIAL" | "FAILED" | "ERROR" | "NOT_CONFIGURED" | "NEEDS_CONFIRMATION" | "UNSUPPORTED" | "CANCELLED" | "NOT_CONNECTED" | "NOT_FOUND" | "NOT_CANCELLABLE";
 
 export interface BridgeResult<T> {
   connection: BridgeConnectionStatus;
@@ -61,6 +61,48 @@ export interface CoreResponse {
   suggested_next_step?: string | null;
   pending_confirmation?: PendingAction | null;
   item?: Record<string, unknown>;
+  job_id?: string;
+}
+
+export type JobStatus = "QUEUED" | "RUNNING" | "NEEDS_CONFIRMATION" | "COMPLETED" | "FAILED" | "CANCELLED" | "PARTIAL" | "NOT_CONFIGURED" | "UNSUPPORTED";
+
+export interface JobEvent {
+  type: string;
+  message: string;
+  timestamp: string;
+  data: Record<string, unknown>;
+}
+
+export interface JobStep {
+  id: string;
+  title: string;
+  status: JobStatus;
+  progress: number;
+  started_at: string | null;
+  completed_at: string | null;
+  result_status: string | null;
+}
+
+export interface JobRecord {
+  id: string;
+  title: string;
+  command: string | null;
+  source: string;
+  status: JobStatus;
+  progress: number;
+  current_step: string | null;
+  steps: JobStep[];
+  events?: JobEvent[];
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+  result_status: string | null;
+  result_message: string | null;
+  result: Record<string, unknown> | null;
+  error: string | null;
+  pending_action_id: string | null;
+  cancellation_requested: boolean;
+  cancellable: boolean;
 }
 
 export interface RuntimeSnapshot {
@@ -157,6 +199,26 @@ export async function getCapabilities(backendUrl = DEFAULT_BACKEND_URL) {
 
 export function getSetupStatus(backendUrl = DEFAULT_BACKEND_URL) {
   return request<Record<string, unknown>>(backendUrl, "/setup/status");
+}
+
+export async function getJobs(backendUrl = DEFAULT_BACKEND_URL, limit = 50) {
+  const result = await request<{ jobs?: JobRecord[] }>(backendUrl, `/jobs?limit=${Math.max(1, Math.min(limit, 200))}`);
+  return { ...result, data: result.data?.jobs ?? [] };
+}
+
+export async function getJob(backendUrl: string, jobId: string) {
+  const result = await request<{ job?: JobRecord }>(backendUrl, `/jobs/${encodeURIComponent(jobId)}`);
+  return { ...result, data: result.data?.job ?? null };
+}
+
+export async function getJobEvents(backendUrl: string, jobId: string) {
+  const result = await request<{ events?: JobEvent[] }>(backendUrl, `/jobs/${encodeURIComponent(jobId)}/events`);
+  return { ...result, data: result.data?.events ?? [] };
+}
+
+export async function cancelJob(backendUrl: string, jobId: string) {
+  const result = await request<{ job?: JobRecord }>(backendUrl, `/jobs/${encodeURIComponent(jobId)}/cancel`, { method: "POST" });
+  return { ...result, data: result.data?.job ?? null };
 }
 
 export function sendCoreInput(backendUrl: string, text: string, context: Record<string, unknown> = {}) {

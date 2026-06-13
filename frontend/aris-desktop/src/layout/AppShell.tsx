@@ -8,7 +8,7 @@ import { PendingActionModal } from "../components/PendingActionModal";
 import { Sidebar } from "../components/Sidebar";
 import { TopBar } from "../components/TopBar";
 import { useReducedMotionFlag } from "../hooks/useReducedMotionFlag";
-import { approvePendingAction, extractPendingAction, rejectPendingAction, testBackendConnection, type BackendSnapshot, type BridgeConnectionStatus, type BridgeResult, type CoreResponse, type PendingAction } from "../lib/arisApi";
+import { approvePendingAction, cancelJob, extractPendingAction, getJob, getJobs, rejectPendingAction, testBackendConnection, type BackendSnapshot, type BridgeConnectionStatus, type BridgeResult, type CoreResponse, type JobRecord, type PendingAction } from "../lib/arisApi";
 import { loadSetupPreferences, resetSetupPreferences, saveSetupPreferences, type SetupPreferences } from "../lib/setupStorage";
 import { buildDesktopStatus } from "../lib/statusModel";
 import { appEntrance } from "../motion/variants";
@@ -17,6 +17,7 @@ import { DashboardPage } from "../pages/DashboardPage";
 import { FeaturePage } from "../pages/FeaturePage";
 import { SettingsPage } from "../pages/SettingsPage";
 import { StatusPage } from "../pages/StatusPage";
+import { TasksPage } from "../pages/TasksPage";
 
 export function AppShell() {
   const [page, setPage] = useState("Dashboard");
@@ -26,6 +27,8 @@ export function AppShell() {
   const [lastResponse, setLastResponse] = useState<CoreResponse | null>(null);
   const [lastError, setLastError] = useState("");
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
+  const [jobs, setJobs] = useState<JobRecord[]>([]);
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const reducedMotion = useReducedMotionFlag();
 
@@ -34,11 +37,40 @@ export function AppShell() {
     setConnection(result.connection);
     setSnapshot(result.data);
     setLastError(result.connection === "CONNECTED" || result.connection === "PARTIAL" ? "" : result.message);
+    if (result.connection !== "CONNECTED" && result.connection !== "PARTIAL") {
+      setJobs([]);
+      setSelectedJobId(null);
+    }
   }, [preferences.backendUrl]);
 
   useEffect(() => { if (preferences.completed) void refresh(); }, [preferences.completed, refresh]);
   const status = useMemo(() => buildDesktopStatus(connection, snapshot, isTauri()), [connection, snapshot]);
   const backendReachable = connection === "CONNECTED" || connection === "PARTIAL";
+  const refreshJobs = useCallback(async (backendUrl = preferences.backendUrl, preferredJobId?: string) => {
+    const result = await getJobs(backendUrl);
+    if (result.connection !== "CONNECTED") {
+      setConnection(result.connection);
+      setSnapshot(null);
+      setLastError(result.message);
+      setJobs([]);
+      setSelectedJobId(null);
+      return;
+    }
+    const nextId = preferredJobId ?? selectedJobId ?? result.data[0]?.id ?? null;
+    let nextJobs = result.data;
+    if (nextId) {
+      const detail = await getJob(backendUrl, nextId);
+      if (detail.data) nextJobs = nextJobs.map((job) => job.id === nextId ? detail.data as JobRecord : job);
+    }
+    setSelectedJobId(nextId);
+    setJobs(nextJobs);
+  }, [preferences.backendUrl, selectedJobId]);
+  useEffect(() => {
+    if (!preferences.completed || !backendReachable) return;
+    void refreshJobs();
+    const timer = window.setInterval(() => void refreshJobs(), 1500);
+    return () => window.clearInterval(timer);
+  }, [backendReachable, preferences.completed, refreshJobs]);
 
   function savePreferences(value: SetupPreferences) {
     saveSetupPreferences(value);
@@ -52,14 +84,22 @@ export function AppShell() {
     setLastResponse(null);
     setLastError("");
     setPendingAction(null);
+    setJobs([]);
+    setSelectedJobId(null);
     setPage("Dashboard");
   }
   function handleCoreResult(result: BridgeResult<CoreResponse>) {
     setConnection(result.connection);
     if (result.connection !== "CONNECTED" && result.connection !== "PARTIAL") setSnapshot(null);
+    if (result.connection !== "CONNECTED" && result.connection !== "PARTIAL") {
+      setJobs([]);
+      setSelectedJobId(null);
+    }
     setLastResponse(result.data);
     setLastError(result.data ? "" : result.message);
     setPendingAction(extractPendingAction(result.data));
+    if (result.data?.job_id) setSelectedJobId(result.data.job_id);
+    if (result.connection === "CONNECTED") void refreshJobs(preferences.backendUrl, result.data?.job_id);
     setPage("Dashboard");
   }
   async function confirmPending(confirmationKind: "popup" | "typed") {
@@ -74,8 +114,20 @@ export function AppShell() {
     handleCoreResult(await rejectPendingAction(preferences.backendUrl, pendingAction.id));
     setConfirming(false);
   }
+  async function cancelTrackedJob(jobId: string) {
+    const result = await cancelJob(preferences.backendUrl, jobId);
+    if (result.connection !== "CONNECTED") {
+      setConnection(result.connection);
+      setJobs([]);
+      setSelectedJobId(null);
+      setLastError(result.message);
+      return;
+    }
+    await refreshJobs(preferences.backendUrl, jobId);
+  }
   function renderPage() {
-    if (page === "Dashboard") return <DashboardPage status={status} displayName={preferences.displayName} response={lastResponse} pendingAction={pendingAction} lastError={lastError} onRetry={() => void refresh()} onOpenSetup={() => setPage("Settings")} />;
+    if (page === "Dashboard") return <DashboardPage status={status} displayName={preferences.displayName} response={lastResponse} pendingAction={pendingAction} lastError={lastError} jobs={jobs} selectedJobId={selectedJobId} onSelectJob={setSelectedJobId} onCancelJob={(jobId) => void cancelTrackedJob(jobId)} onRetry={() => void refresh()} onOpenSetup={() => setPage("Settings")} />;
+    if (page === "Tasks") return <TasksPage jobs={jobs} selectedJobId={selectedJobId} status={status} onSelect={setSelectedJobId} onCancel={(jobId) => void cancelTrackedJob(jobId)} />;
     if (page === "Status") return <StatusPage status={status} onRetry={() => void refresh()} onOpenSetup={() => setPage("Settings")} />;
     if (page === "Settings") return <SettingsPage preferences={preferences} status={status} onSave={savePreferences} onReset={resetPreferences} onRetry={() => void refresh()} />;
     if (page === "Tools") return <CapabilitiesPage capabilities={snapshot?.capabilities ?? []} status={status} onOpenSetup={() => setPage("Settings")} />;

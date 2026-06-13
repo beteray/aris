@@ -341,6 +341,39 @@ def queue() -> list[dict[str, Any]]:
     return [item.to_dict() for item in get_runtime().action_queue.recent()]
 
 
+@app.get("/jobs")
+def jobs(limit: int = 50) -> dict[str, Any]:
+    items = [job.to_dict(include_events=False) for job in get_runtime().jobs.list(limit=limit)]
+    return {"status": "OK", "count": len(items), "jobs": items}
+
+
+@app.get("/jobs/active")
+def active_jobs() -> dict[str, Any]:
+    items = [job.to_dict(include_events=False) for job in get_runtime().jobs.active()]
+    return {"status": "OK", "count": len(items), "jobs": items}
+
+
+@app.get("/jobs/{job_id}")
+def job_detail(job_id: str) -> dict[str, Any]:
+    job = get_runtime().jobs.get(job_id)
+    if job is None:
+        return {"status": "NOT_FOUND", "message": f"Unknown job: {job_id}", "job": None}
+    return {"status": "OK", "job": job.to_dict()}
+
+
+@app.get("/jobs/{job_id}/events")
+def job_events(job_id: str) -> dict[str, Any]:
+    job = get_runtime().jobs.get(job_id)
+    if job is None:
+        return {"status": "NOT_FOUND", "message": f"Unknown job: {job_id}", "events": []}
+    return {"status": "OK", "job_id": job_id, "events": [event.to_dict() for event in job.events]}
+
+
+@app.post("/jobs/{job_id}/cancel")
+def cancel_job(job_id: str) -> dict[str, Any]:
+    return get_runtime().jobs.cancel(job_id)
+
+
 @app.get("/aliases")
 def aliases() -> list[dict[str, Any]]:
     return get_runtime().aliases.to_dict()

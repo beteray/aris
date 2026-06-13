@@ -106,6 +106,16 @@ Run the focused acceptance checker:
 .venv\Scripts\python.exe tools\check_frontend_backend_bridge.py
 ```
 
+## Job System And Live Task Feed
+
+TASK-1 adds an in-memory, local-first Job System around the existing synchronous A.R.I.S. Core request flow. It does not execute tools itself. Each command sent through `handle_user_input` receives a job ID and records real status, steps, progress, structured events, result, errors, timestamps, and pending confirmation state.
+
+The premium desktop dashboard and Tasks page poll the safe `/jobs` endpoints while the backend is connected. On disconnect, live job state is cleared rather than shown as current evidence. Job cancellation is cooperative tracking cancellation for `QUEUED` or `RUNNING` jobs only; it never kills a process or calls a tool.
+
+```bat
+.venv\Scripts\python.exe tools\check_job_system.py
+```
+
 Useful endpoints:
 
 - `GET /health`
@@ -126,6 +136,11 @@ Useful endpoints:
 - `POST /core/input`
 - `GET /core/capabilities`
 - `POST /core/capabilities/{capability_id}/execute`
+- `GET /jobs`
+- `GET /jobs/active`
+- `GET /jobs/{job_id}`
+- `GET /jobs/{job_id}/events`
+- `POST /jobs/{job_id}/cancel`
 - `POST /ncu`
 - `POST /commands`
 - `POST /commands/confirm`
@@ -667,7 +682,7 @@ Run the focused checker with:
 
 An independent premium desktop shell is available in `frontend/aris-desktop`. It uses Tauri, React, TypeScript, Tailwind CSS, and Framer Motion while keeping the Python Core, PySide GUI, tray, ActionBroker, and confirmation safety unchanged.
 
-The desktop shell has a loopback-only backend bridge and routes commands through A.R.I.S. Core. The shipped dashboard does not show a fake active task; it shows an honest empty state until Job System v1 provides a live task contract.
+The desktop shell has a loopback-only backend bridge and routes commands through A.R.I.S. Core. TASK-1 now provides a real in-memory Job System and live task feed; no mock task is displayed as active.
 
 ```powershell
 cd frontend\aris-desktop

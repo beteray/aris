@@ -53,6 +53,8 @@ def run_frontend_backend_bridge_checks(root: Path) -> list[Check]:
         src / "components" / "CoreResultPanel.tsx",
         src / "components" / "PendingActionModal.tsx",
         src / "pages" / "CapabilitiesPage.tsx",
+        src / "components" / "JobFeed.tsx",
+        src / "pages" / "TasksPage.tsx",
     ]
     missing = [str(path.relative_to(root)) for path in required if not path.exists()]
     sources = {
@@ -103,6 +105,7 @@ def run_frontend_backend_bridge_checks(root: Path) -> list[Check]:
             all(marker in api for marker in [
                 "getBackendHealth", "getCapabilities", "sendCoreInput", "executeCapability",
                 "approvePendingAction", "rejectPendingAction", "getRuntimeStatus",
+                "getJobs", "getJob", "cancelJob",
             ]) and "VITE_ARIS_BACKEND_URL" in all_frontend,
             {},
         ),

@@ -22,7 +22,7 @@ Current overall status: PARTIAL / NOT READY.
 - Backend-down guidance is real but manual: it shows `scripts\start_aris.cmd --backend`, supports copying the command, retries the connection, and opens Setup where available.
 - Runtime process status remains `UNKNOWN` because the current backend API does not expose authoritative process-runtime state.
 - Native host is `OK` only when the current session is detected inside Tauri; browser sessions report `UNKNOWN`.
-- The shipped dashboard shows an honest empty task state. The previous execution demo is available only behind the explicit development flag `VITE_ARIS_SHOW_MOCK_EXECUTION=true` and remains labeled `MOCK PREVIEW`.
+- The shipped dashboard does not show a fake active task. TASK-1 replaces the former empty state with a real Job System feed.
 - Feature pages remain labeled previews until their live backend contracts are connected.
 - Real Start/Stop/Restart backend controls are intentionally deferred to UI-2B-B. No frontend process spawning exists in UI-2B-A.
 
@@ -35,4 +35,13 @@ Current overall status: PARTIAL / NOT READY.
 - Risky actions are approved or rejected only through the backend pending-action flow using a real `pending_action_id`.
 - The Tools page displays real Capability Registry metadata when connected. Disconnected fallback is explicitly labeled `MOCK PREVIEW`.
 - Runtime, Ollama, web research, autostart, and tray status remain honest: unavailable evidence resolves to `UNKNOWN`, `NOT_CONFIGURED`, `PARTIAL`, or `NOT_CONNECTED`.
-- Start/Stop/Restart backend controls, live Job System feed, notifications, and final packaging remain unfinished.
+- Start/Stop/Restart backend controls, notifications, and final packaging remain unfinished.
+
+## TASK-1 / CORE-4A Job System
+
+- Every `handle_user_input` request creates an in-memory job and returns its `job_id`.
+- Jobs track real status, progress, Core step, parsed action steps, structured events, results, errors, timestamps, and pending action IDs.
+- `GET /jobs`, detail, events, active jobs, and cooperative cancel endpoints are localhost-safe.
+- Confirmation rejection marks the matching pending job `CANCELLED`; approval updates it from the real broker result.
+- The premium dashboard and Tasks page display real jobs and clear them when the backend disconnects.
+- Job history persistence, asynchronous scheduling, and force interruption are not implemented.
