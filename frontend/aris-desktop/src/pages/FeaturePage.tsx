@@ -10,7 +10,7 @@ const mapping: Record<string, string[]> = {
 };
 
 export function FeaturePage({ page, status, onOpenSetup }: { page: string; status: DesktopStatusModel; onOpenSetup: () => void }) {
-  const connected = status.connection === "CONNECTED";
+  const connected = status.connection === "CONNECTED" || status.connection === "PARTIAL";
   const realByName = new Map(status.items.map((item) => [item.name, item]));
   const features = MOCK_FEATURES.filter((item) => (mapping[page] ?? []).includes(item.name)).map((item) => {
     if (item.name === "Python Core") return realByName.get("A.R.I.S. Core") ?? item;

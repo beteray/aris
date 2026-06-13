@@ -25,3 +25,14 @@ Current overall status: PARTIAL / NOT READY.
 - The shipped dashboard shows an honest empty task state. The previous execution demo is available only behind the explicit development flag `VITE_ARIS_SHOW_MOCK_EXECUTION=true` and remains labeled `MOCK PREVIEW`.
 - Feature pages remain labeled previews until their live backend contracts are connected.
 - Real Start/Stop/Restart backend controls are intentionally deferred to UI-2B-B. No frontend process spawning exists in UI-2B-A.
+
+## Desktop UI-2 Broker-Safe Backend Bridge
+
+- `src/lib/arisApi.ts` is the single bounded localhost HTTP client for the premium frontend.
+- Health, setup status, Capability Registry, and read-only runtime status are loaded from the real backend.
+- User commands route through `POST /core/input`; components do not call tools or PC automation endpoints directly.
+- Capability execution always starts with `confirmed: false`.
+- Risky actions are approved or rejected only through the backend pending-action flow using a real `pending_action_id`.
+- The Tools page displays real Capability Registry metadata when connected. Disconnected fallback is explicitly labeled `MOCK PREVIEW`.
+- Runtime, Ollama, web research, autostart, and tray status remain honest: unavailable evidence resolves to `UNKNOWN`, `NOT_CONFIGURED`, `PARTIAL`, or `NOT_CONNECTED`.
+- Start/Stop/Restart backend controls, live Job System feed, notifications, and final packaging remain unfinished.

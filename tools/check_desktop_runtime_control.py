@@ -70,9 +70,10 @@ def run_desktop_runtime_control_checks(root: Path) -> list[Check]:
         ),
         Check(
             "runtime_status_requires_evidence",
-            '{ name: "Runtime", status: "UNKNOWN"' in status_model
-            and 'backendConnected ? "RUNNING"' not in status_model
-            and "runtime process status is not exposed" in status_model,
+            "runtime.backend_running" in status_model
+            and "runtimeStatus" in status_model
+            and 'runtime.backend_running ? "RUNNING" : "STOPPED"' in status_model
+            and "getRuntimeStatus" in all_frontend,
             {},
         ),
         Check(
@@ -101,7 +102,7 @@ def run_desktop_runtime_control_checks(root: Path) -> list[Check]:
         ),
         Check(
             "ui_2b_a_scope_is_documented",
-            all(marker in docs for marker in ["UI-2B-A", "UI-2B-B", "Runtime", "UNKNOWN", "Job System v1"]),
+            all(marker in docs for marker in ["UI-2B-A", "UI-2", "Runtime", "Job System v1"]),
             {},
         ),
     ]

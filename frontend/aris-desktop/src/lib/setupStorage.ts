@@ -1,5 +1,5 @@
 export const SETUP_STORAGE_KEY = "aris_desktop_setup_v1";
-export const DEFAULT_BACKEND_URL = "http://127.0.0.1:8765";
+export const DEFAULT_BACKEND_URL = import.meta.env.VITE_ARIS_BACKEND_URL?.trim() || "http://127.0.0.1:8765";
 
 export type DesktopLanguage = "pl" | "en" | "auto";
 export type DesktopUiMode = "simple" | "advanced";

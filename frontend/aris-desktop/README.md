@@ -9,6 +9,10 @@ This folder contains an original premium desktop command-center shell built with
 - Non-sensitive UI preferences are stored in localStorage under `aris_desktop_setup_v1`.
 - The frontend connects only to a loopback backend URL. The default is `http://127.0.0.1:8765`.
 - Commands use `POST /core/input`; capability execution always sends `confirmed: false`.
+- `src/lib/arisApi.ts` is the only raw HTTP client. Components never call tools or system-action endpoints directly.
+- The Tools page reads real Capability Registry metadata when connected.
+- Runtime, model, web, autostart, and tray status are read through Core capabilities.
+- Pending risky actions can be approved or rejected only through `/commands/confirm` with a backend-issued `pending_action_id`.
 - The shipped dashboard shows an honest empty task state until Job System v1 exists.
 - The execution demo remains available only with `VITE_ARIS_SHOW_MOCK_EXECUTION=true` in development and is labeled `MOCK PREVIEW`.
 - Existing PySide GUI and tray remain available.
@@ -86,9 +90,17 @@ npm run tauri build
 
 Rust/Cargo and MSVC are required only for the Tauri host, not for the Vite web preview. A web build passing does not mean the native host passed.
 
-## Backend Bridge Preparation
+## Broker-Safe Backend Bridge
 
-`src/lib/backendBridge.ts` contains bounded localhost API helpers. Commands route through `/core/input`; capability requests send `confirmed: false`. When unavailable, the bridge reports `NOT_CONNECTED` and never invents success.
+`src/lib/arisApi.ts` contains bounded localhost API helpers. Set `VITE_ARIS_BACKEND_URL` to a loopback URL if the default `http://127.0.0.1:8765` is not correct. Commands route through `/core/input`; capability requests send `confirmed: false`. The frontend never directly invokes tools, shell commands, or PC automation.
+
+When Core returns `NEEDS_CONFIRMATION`, the UI only enables approval when a real pending action ID exists. Typed confirmations require entering `CONFIRM`. When the backend is unavailable, the bridge reports `NOT_CONNECTED`, real command input is disabled, and fallback surfaces are labeled `MOCK PREVIEW`.
+
+Run the focused bridge checker from the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe tools\check_frontend_backend_bridge.py
+```
 
 ## Design And Motion
 
@@ -110,9 +122,8 @@ For each size, confirm there is no horizontal body overflow, the sidebar remains
 
 ## Limitations
 
-- No live task feed, notifications, or frontend confirmation-response bridge.
 - There is no live task feed. The shipped dashboard shows an empty state; the optional development execution preview is explicitly labeled.
-- Runtime process status is `UNKNOWN` because the current backend API does not expose authoritative process-runtime state.
 - Start/Stop/Restart backend controls are not implemented in UI-2B-A. The UI only shows and copies the manual start command.
-- Feature pages beyond Status, Setup, and the Core command composer remain honest previews.
-- Risky actions may return `NEEDS_CONFIRMATION`; UI-2B-A does not bypass or complete those confirmations.
+- Feature pages beyond Dashboard, Status, Setup, Tools, and the Core command composer remain honest previews.
+- Confirmation is available only for backend responses containing a real `pending_action_id`. A missing ID stays visibly unavailable.
+- Final packaging, installer, signing, updater, and native release work remain deferred.

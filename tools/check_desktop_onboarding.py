@@ -34,6 +34,7 @@ def run_desktop_onboarding_checks(root: Path) -> list[Check]:
         "src/pages/SettingsPage.tsx",
         "src/pages/StatusPage.tsx",
         "src/lib/backendBridge.ts",
+        "src/lib/arisApi.ts",
         "src/lib/setupStorage.ts",
         "src/lib/statusModel.ts",
     ]
@@ -44,7 +45,7 @@ def run_desktop_onboarding_checks(root: Path) -> list[Check]:
         if path.is_file() and path.suffix in {".ts", ".tsx"}
     }
     all_text = "\n".join(sources.values())
-    bridge = sources.get("src/lib/backendBridge.ts", "")
+    bridge = sources.get("src/lib/arisApi.ts", "")
     onboarding = sources.get("src/components/OnboardingWizard.tsx", "")
     settings = sources.get("src/pages/SettingsPage.tsx", "")
     storage = sources.get("src/lib/setupStorage.ts", "")

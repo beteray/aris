@@ -88,6 +88,24 @@ python -m jarvis.app.main
 python -m uvicorn jarvis.backend.server:app --reload --host 127.0.0.1 --port 8765
 ```
 
+## Premium Desktop Broker-Safe Bridge
+
+The premium Tauri/React frontend uses `frontend/aris-desktop/src/lib/arisApi.ts` as its only raw HTTP client. It accepts loopback backend URLs only, times out requests, sends commands through `POST /core/input`, and reads Capability Registry/runtime status through A.R.I.S. Core.
+
+Capability execution begins with `confirmed: false`. Risky actions can only continue through `/commands/confirm` with a backend-issued `pending_action_id`; the frontend never calls tools, shell commands, or PC automation endpoints directly. When disconnected, commands are disabled and fallback content is labeled `MOCK PREVIEW`.
+
+Configure the backend URL with:
+
+```powershell
+$env:VITE_ARIS_BACKEND_URL="http://127.0.0.1:8765"
+```
+
+Run the focused acceptance checker:
+
+```bat
+.venv\Scripts\python.exe tools\check_frontend_backend_bridge.py
+```
+
 Useful endpoints:
 
 - `GET /health`

@@ -28,6 +28,7 @@ def run_premium_frontend_checks(root: Path) -> list[Check]:
         "src/mocks/dashboard.ts", "src/mocks/status.ts", "src/mocks/tasks.ts", "src/lib/arisApi.ts",
         "src/lib/backendBridge.ts", "src/lib/setupStorage.ts", "src/lib/statusModel.ts",
         "src/components/OnboardingWizard.tsx", "src/pages/SettingsPage.tsx", "src/pages/StatusPage.tsx",
+        "src/components/CoreResultPanel.tsx", "src/components/PendingActionModal.tsx", "src/pages/CapabilitiesPage.tsx",
         "src-tauri/tauri.conf.json", "src-tauri/Cargo.toml",
     ]
     missing = [item for item in required if not (frontend / item).exists()]

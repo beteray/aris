@@ -40,6 +40,7 @@ def main() -> int:
         root / "tools" / "check_premium_frontend.py",
         root / "tools" / "check_desktop_onboarding.py",
         root / "tools" / "check_desktop_runtime_control.py",
+        root / "tools" / "check_frontend_backend_bridge.py",
         root / "tools" / "check_tauri_native_readiness.py",
         root / "frontend" / "aris-desktop" / "package.json",
         root / "frontend" / "aris-desktop" / "src" / "App.tsx",

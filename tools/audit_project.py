@@ -268,6 +268,7 @@ def _check_readme(root: Path, results: list[AuditCheck]) -> None:
         "check_desktop_onboarding.py",
         "check_desktop_runtime_control.py",
         "check_tauri_native_readiness.py",
+        "check_frontend_backend_bridge.py",
         "audit_project.py",
     ]
     missing = [item for item in required if item not in readme]
