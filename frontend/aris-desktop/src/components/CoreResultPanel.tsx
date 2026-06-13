@@ -1,7 +1,8 @@
 import { AlertTriangle, CheckCircle2, Route, ShieldAlert } from "lucide-react";
 import type { CoreResponse, PendingAction } from "../lib/arisApi";
-import { GlassCard } from "./ui/GlassCard";
 import { StatusPill } from "./ui/StatusPill";
+import { extractToolBuildPlans } from "../lib/arisApi";
+import { ToolBuildPlanCard } from "./ToolBuildPlanCard";
 
 function printable(value: unknown): string {
   if (typeof value === "string") return value;
@@ -12,28 +13,12 @@ function printable(value: unknown): string {
   }
 }
 
-export interface ToolBuildPlan {
-  plan_id: string;
-  capability_name: string;
-  purpose: string;
-  suggested_tool_type: string;
-  risk_level: string;
-  permissions_needed: string[];
-  files_to_create: string[];
-  files_to_modify: string[];
-  tests_to_create: string[];
-  expected_inputs: Record<string, unknown>;
-  expected_outputs: Record<string, unknown>;
-  safety_notes: string;
-  rollback_plan: string;
-  status: string;
-  can_generate_now: boolean;
-  requires_confirmation: boolean;
-  next_safe_step: string;
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" ? value as Record<string, unknown> : {};
 }
 
-export interface CoreTaskDetails {
-  build_plans?: ToolBuildPlan[];
+function stringValue(value: unknown, fallback: string): string {
+  return typeof value === "string" && value ? value : fallback;
 }
 
 export function CoreResultPanel({ response, pendingAction, error }: { response: CoreResponse | null; pendingAction: PendingAction | null; error: string }) {
@@ -41,7 +26,9 @@ export function CoreResultPanel({ response, pendingAction, error }: { response: 
   const parsed = response?.details?.parsed;
   const actions = parsed?.actions ?? [];
   const items = response?.details?.items ?? [];
-  return <GlassCard className="core-result-panel">
+  const buildPlans = extractToolBuildPlans(response);
+  const responsePending = response?.details?.pending_confirmation ?? response?.pending_confirmation ?? null;
+  return <section className="core-result-panel">
     <div className="card-heading">
       <div><span className="eyebrow">LAST CORE RESPONSE</span><h3>{response?.message ?? error}</h3></div>
       <StatusPill label={response?.status ?? "FAILED"} status={(response?.status ?? "FAILED") as never} />
@@ -51,56 +38,23 @@ export function CoreResultPanel({ response, pendingAction, error }: { response: 
       {response?.capability_id && <code>{response.capability_id}</code>}
     </div>
     {parsed?.goal && <p><strong>Goal:</strong> {parsed.goal}</p>}
-    {actions.length > 0 && <div className="result-list"><strong>Plan / actions</strong>{actions.map((action, index) => <code key={index}>{printable(action)}</code>)}</div>}
-    {items.length > 0 && <div className="result-list"><strong>Results</strong>{items.map((item, index) => <code key={index}>{printable(item)}</code>)}</div>}
+    {actions.length > 0 && <div className="action-summary"><strong>Planned actions</strong>{actions.map((action, index) => {
+      const data = record(action);
+      return <div key={index}><span>{index + 1}</span><div><strong>{stringValue(data.tool_name ?? data.intent, "Core action")}</strong><small>{stringValue(data.target, "No target specified")} / {stringValue(data.risk, "UNKNOWN risk")}</small></div><StatusPill label={data.requires_confirmation ? "CONFIRM" : "READY"} status={data.requires_confirmation ? "NEEDS_CONFIRMATION" : "OK"} /></div>;
+    })}</div>}
+    {items.length > 0 && <div className="action-summary result-summary"><strong>Core results</strong>{items.map((item, index) => {
+      const data = record(item);
+      const result = record(data.result);
+      const itemStatus = stringValue(data.status ?? result.status, "UNKNOWN");
+      return <div key={index}><span>{index + 1}</span><div><strong>{stringValue(result.message ?? data.message, "Result returned by Core")}</strong><small>{stringValue(record(data.action).tool_name, stringValue(result.tool_name, "Core action"))}</small></div><StatusPill label={itemStatus} status={itemStatus as never} /></div>;
+    })}</div>}
+    {(actions.length > 0 || items.length > 0) && <details className="technical-details"><summary>Technical details</summary>{actions.map((action, index) => <code key={`action-${index}`}>{printable(action)}</code>)}{items.map((item, index) => <code key={`item-${index}`}>{printable(item)}</code>)}</details>}
     {response?.suggested_next_step && <p><CheckCircle2 size={13} /> {response.suggested_next_step}</p>}
 
-    {/* Tool Builder Plans */}
-    {Array.isArray((response?.details?.task as CoreTaskDetails | undefined)?.build_plans) && ((response?.details?.task as CoreTaskDetails).build_plans!).length > 0 && (
-      <div className="result-list" style={{ marginTop: '1rem', border: '1px solid var(--border)', padding: '0.75rem', borderRadius: '6px' }}>
-        <strong>Tool Build Plans (Not registered yet)</strong>
-        {((response?.details?.task as CoreTaskDetails).build_plans!).map((plan: ToolBuildPlan, i: number) => (
-          <div key={i} style={{ marginTop: '0.5rem', padding: '0.5rem', background: 'var(--surface-sunken)', borderRadius: '4px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
-              <strong>{plan.capability_name}</strong>
-              <StatusPill label={plan.status} status={plan.status === "BLOCKED" ? "FAILED" : "NEEDS_CONFIRMATION" as never} />
-            </div>
-            <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>{plan.purpose}</p>
+    {buildPlans.length > 0 && <div className="inline-build-plans"><strong>Tool build plans</strong>{buildPlans.map((plan, index) => <ToolBuildPlanCard plan={plan} index={index} key={plan.plan_id} />)}</div>}
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', fontSize: '0.8rem' }}>
-              <div>
-                <strong>Risk Level:</strong> {plan.risk_level}
-              </div>
-              <div>
-                <strong>Next Step:</strong> {plan.next_safe_step}
-              </div>
-            </div>
-
-            {plan.status === "BLOCKED" && (
-              <p className="warning-copy" style={{ marginTop: '0.5rem' }}>
-                <ShieldAlert size={12} /> {plan.safety_notes}
-              </p>
-            )}
-
-            {plan.status !== "BLOCKED" && (
-              <div style={{ marginTop: '0.5rem', fontSize: '0.8rem' }}>
-                <strong>Files to create:</strong> {plan.files_to_create?.join(', ') || 'None'} <br/>
-                <strong>Tests required:</strong> {plan.tests_to_create?.join(', ') || 'None'} <br/>
-                <strong>Permissions:</strong> {plan.permissions_needed?.join(', ') || 'None'} <br/>
-                <strong>Rollback:</strong> {plan.rollback_plan}
-              </div>
-            )}
-            {plan.status !== "BLOCKED" && (
-              <p className="warning-copy" style={{ marginTop: '0.5rem' }}>
-                <AlertTriangle size={12} /> Needs confirmation before generation. Tool can be planned.
-              </p>
-            )}
-          </div>
-        ))}
-      </div>
-    )}
-
-    {response?.status === "NEEDS_CONFIRMATION" && !pendingAction && <p className="warning-copy"><AlertTriangle size={14} /> Backend requires confirmation but did not provide a pending action ID. Approval is unavailable.</p>}
+    {response?.status === "NEEDS_CONFIRMATION" && !responsePending && <p className="warning-copy"><AlertTriangle size={14} /> Backend requires confirmation but did not provide a pending action ID. Approval is unavailable.</p>}
     {pendingAction && <p className="warning-copy"><ShieldAlert size={14} /> Pending action <code>{pendingAction.id}</code> requires explicit confirmation.</p>}
-  </GlassCard>;
+    {!pendingAction && responsePending && <p className="historical-pending"><ShieldAlert size={13} /> This response created pending action <code>{responsePending.id}</code>. Its current state is shown in the latest response and task flow.</p>}
+  </section>;
 }

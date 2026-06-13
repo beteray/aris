@@ -46,6 +46,7 @@ export interface CoreResponse {
   details?: {
     data?: Record<string, unknown>;
     items?: Record<string, unknown>[];
+    task?: CoreTaskDetails;
     pending_confirmation?: PendingAction | null;
     parsed?: {
       goal?: string;
@@ -60,8 +61,61 @@ export interface CoreResponse {
   capability_id?: string | null;
   suggested_next_step?: string | null;
   pending_confirmation?: PendingAction | null;
+  build_plans?: ToolBuildPlan[];
   item?: Record<string, unknown>;
   job_id?: string;
+}
+
+export interface ToolBuildStep {
+  step_id: string;
+  title: string;
+  description: string;
+  status: string;
+  writes_files: boolean;
+  executes_code: boolean;
+  requires_confirmation: boolean;
+  risk_level: string;
+}
+
+export interface ToolBuildPlan {
+  plan_id: string;
+  source_missing_capability_id?: string;
+  capability_name: string;
+  purpose: string;
+  suggested_tool_type: string;
+  risk_level: string;
+  permissions_needed: string[];
+  files_to_create: string[];
+  files_to_modify: string[];
+  tests_to_create: string[];
+  expected_inputs: Record<string, unknown>;
+  expected_outputs: Record<string, unknown>;
+  safety_notes: string;
+  rollback_plan: string;
+  status: string;
+  can_generate_now: boolean;
+  requires_confirmation: boolean;
+  next_safe_step: string | null;
+  steps?: ToolBuildStep[];
+}
+
+export interface CoreTaskDetails {
+  build_plans?: ToolBuildPlan[];
+  missing_capabilities?: MissingCapabilityRequest[];
+}
+
+export interface MissingCapabilityRequest {
+  request_id: string;
+  step_id: string;
+  capability_id_needed: string;
+  description: string;
+  build_contract: {
+    capability_id?: string;
+    tool_name?: string;
+    build_type?: string;
+    estimated_effort?: string;
+    auto_buildable?: boolean;
+  } | null;
 }
 
 export type JobStatus = "QUEUED" | "RUNNING" | "NEEDS_CONFIRMATION" | "COMPLETED" | "FAILED" | "CANCELLED" | "PARTIAL" | "NOT_CONFIGURED" | "UNSUPPORTED";
@@ -251,6 +305,17 @@ export function rejectPendingAction(backendUrl: string, pendingId: string) {
 
 export function extractPendingAction(response: CoreResponse | null): PendingAction | null {
   return response?.details?.pending_confirmation ?? response?.pending_confirmation ?? null;
+}
+
+export function extractToolBuildPlans(response: CoreResponse | null): ToolBuildPlan[] {
+  if (Array.isArray(response?.build_plans)) return response.build_plans;
+  const plans = response?.details?.task?.build_plans;
+  return Array.isArray(plans) ? plans : [];
+}
+
+export function extractMissingCapabilities(response: CoreResponse | null): MissingCapabilityRequest[] {
+  const missing = response?.details?.task?.missing_capabilities;
+  return Array.isArray(missing) ? missing : [];
 }
 
 export async function getRuntimeStatus(backendUrl = DEFAULT_BACKEND_URL): Promise<BridgeResult<RuntimeSnapshot>> {

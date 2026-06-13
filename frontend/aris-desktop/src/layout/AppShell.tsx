@@ -2,13 +2,14 @@ import { isTauri } from "@tauri-apps/api/core";
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CommandInput } from "../components/CommandInput";
+import type { AssistantExchange } from "../components/AssistantConversation";
 import { OnboardingWizard } from "../components/OnboardingWizard";
 import { PageTransition } from "../components/PageTransition";
 import { PendingActionModal } from "../components/PendingActionModal";
 import { Sidebar } from "../components/Sidebar";
 import { TopBar } from "../components/TopBar";
 import { useReducedMotionFlag } from "../hooks/useReducedMotionFlag";
-import { approvePendingAction, cancelJob, extractPendingAction, getJob, getJobs, rejectPendingAction, testBackendConnection, type BackendSnapshot, type BridgeConnectionStatus, type BridgeResult, type CoreResponse, type JobRecord, type PendingAction } from "../lib/arisApi";
+import { approvePendingAction, cancelJob, extractMissingCapabilities, extractPendingAction, extractToolBuildPlans, getJob, getJobs, rejectPendingAction, testBackendConnection, type BackendSnapshot, type BridgeConnectionStatus, type BridgeResult, type CoreResponse, type JobRecord, type PendingAction } from "../lib/arisApi";
 import { loadSetupPreferences, resetSetupPreferences, saveSetupPreferences, type SetupPreferences } from "../lib/setupStorage";
 import { buildDesktopStatus } from "../lib/statusModel";
 import { appEntrance } from "../motion/variants";
@@ -18,18 +19,21 @@ import { FeaturePage } from "../pages/FeaturePage";
 import { SettingsPage } from "../pages/SettingsPage";
 import { StatusPage } from "../pages/StatusPage";
 import { TasksPage } from "../pages/TasksPage";
+import { ToolBuilderPage } from "../pages/ToolBuilderPage";
 
 export function AppShell() {
-  const [page, setPage] = useState("Dashboard");
+  const [page, setPage] = useState("Assistant");
   const [preferences, setPreferences] = useState(loadSetupPreferences);
   const [connection, setConnection] = useState<BridgeConnectionStatus>("NOT_CONNECTED");
   const [snapshot, setSnapshot] = useState<BackendSnapshot | null>(null);
   const [lastResponse, setLastResponse] = useState<CoreResponse | null>(null);
+  const [exchanges, setExchanges] = useState<AssistantExchange[]>([]);
   const [lastError, setLastError] = useState("");
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [jobs, setJobs] = useState<JobRecord[]>([]);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [suggestedPrompt, setSuggestedPrompt] = useState("");
   const reducedMotion = useReducedMotionFlag();
 
   const refresh = useCallback(async (backendUrl = preferences.backendUrl) => {
@@ -45,6 +49,14 @@ export function AppShell() {
 
   useEffect(() => { if (preferences.completed) void refresh(); }, [preferences.completed, refresh]);
   const status = useMemo(() => buildDesktopStatus(connection, snapshot, isTauri()), [connection, snapshot]);
+  const buildPlans = useMemo(() => {
+    const byId = new Map(exchanges.flatMap((exchange) => extractToolBuildPlans(exchange.response)).map((plan) => [plan.plan_id, plan]));
+    return [...byId.values()];
+  }, [exchanges]);
+  const missingCapabilities = useMemo(() => {
+    const byId = new Map(exchanges.flatMap((exchange) => extractMissingCapabilities(exchange.response)).map((request) => [request.request_id, request]));
+    return [...byId.values()];
+  }, [exchanges]);
   const backendReachable = connection === "CONNECTED" || connection === "PARTIAL";
   const refreshJobs = useCallback(async (backendUrl = preferences.backendUrl, preferredJobId?: string) => {
     const result = await getJobs(backendUrl);
@@ -82,13 +94,14 @@ export function AppShell() {
     setConnection("NOT_CONNECTED");
     setSnapshot(null);
     setLastResponse(null);
+    setExchanges([]);
     setLastError("");
     setPendingAction(null);
     setJobs([]);
     setSelectedJobId(null);
-    setPage("Dashboard");
+    setPage("Assistant");
   }
-  function handleCoreResult(result: BridgeResult<CoreResponse>) {
+  function handleCoreResult(result: BridgeResult<CoreResponse>, prompt: string | null = null) {
     setConnection(result.connection);
     if (result.connection !== "CONNECTED" && result.connection !== "PARTIAL") setSnapshot(null);
     if (result.connection !== "CONNECTED" && result.connection !== "PARTIAL") {
@@ -98,9 +111,16 @@ export function AppShell() {
     setLastResponse(result.data);
     setLastError(result.data ? "" : result.message);
     setPendingAction(extractPendingAction(result.data));
+    setExchanges((current) => [...current, {
+      id: `${Date.now()}-${current.length}`,
+      prompt,
+      response: result.data,
+      error: result.data ? "" : result.message,
+      createdAt: new Date().toISOString(),
+    }]);
     if (result.data?.job_id) setSelectedJobId(result.data.job_id);
     if (result.connection === "CONNECTED") void refreshJobs(preferences.backendUrl, result.data?.job_id);
-    setPage("Dashboard");
+    setPage("Assistant");
   }
   async function confirmPending(confirmationKind: "popup" | "typed") {
     if (!pendingAction?.id) return;
@@ -126,12 +146,13 @@ export function AppShell() {
     await refreshJobs(preferences.backendUrl, jobId);
   }
   function renderPage() {
-    if (page === "Dashboard") return <DashboardPage status={status} displayName={preferences.displayName} response={lastResponse} pendingAction={pendingAction} lastError={lastError} jobs={jobs} selectedJobId={selectedJobId} onSelectJob={setSelectedJobId} onCancelJob={(jobId) => void cancelTrackedJob(jobId)} onRetry={() => void refresh()} onOpenSetup={() => setPage("Settings")} />;
+    if (page === "Assistant") return <DashboardPage status={status} displayName={preferences.displayName} exchanges={exchanges} pendingAction={pendingAction} jobs={jobs} selectedJobId={selectedJobId} onSelectJob={setSelectedJobId} onCancelJob={(jobId) => void cancelTrackedJob(jobId)} onSuggestPrompt={setSuggestedPrompt} onOpenTasks={() => setPage("Tasks")} onOpenTools={() => setPage("Tools")} onRetry={() => void refresh()} onOpenSetup={() => setPage("Settings")} />;
     if (page === "Tasks") return <TasksPage jobs={jobs} selectedJobId={selectedJobId} status={status} onSelect={setSelectedJobId} onCancel={(jobId) => void cancelTrackedJob(jobId)} />;
     if (page === "Status") return <StatusPage status={status} onRetry={() => void refresh()} onOpenSetup={() => setPage("Settings")} />;
     if (page === "Settings") return <SettingsPage preferences={preferences} status={status} onSave={savePreferences} onReset={resetPreferences} onRetry={() => void refresh()} />;
     if (page === "Tools") return <CapabilitiesPage capabilities={snapshot?.capabilities ?? []} status={status} onOpenSetup={() => setPage("Settings")} />;
+    if (page === "Builder") return <ToolBuilderPage plans={buildPlans} requests={missingCapabilities} />;
     return <FeaturePage page={page} status={status} onOpenSetup={() => setPage("Settings")} />;
   }
-  return <><motion.div className="app-frame" variants={appEntrance} initial={reducedMotion ? false : "hidden"} animate="show"><Sidebar page={page} onPage={setPage} displayName={preferences.displayName} /><main className="main-shell"><TopBar connection={connection} capabilityCount={status.capabilityCount} mockMode={status.mockMode} /><div className="page-viewport"><AnimatePresence mode="wait"><PageTransition key={page}>{renderPage()}</PageTransition></AnimatePresence></div><CommandInput backendUrl={preferences.backendUrl} connected={backendReachable} externalMessage={lastResponse?.message ?? lastError} onResult={handleCoreResult} onOpenSetup={() => setPage("Settings")} /></main></motion.div><PendingActionModal action={pendingAction} busy={confirming} onReject={() => void rejectPending()} onApprove={(kind) => void confirmPending(kind)} />{!preferences.completed && <OnboardingWizard initial={preferences} onComplete={savePreferences} />}</>;
+  return <><motion.div className="app-frame" variants={appEntrance} initial={reducedMotion ? false : "hidden"} animate="show"><Sidebar page={page} onPage={setPage} displayName={preferences.displayName} /><main className="main-shell"><TopBar connection={connection} capabilityCount={status.capabilityCount} mockMode={status.mockMode} /><div className="page-viewport"><AnimatePresence mode="wait"><PageTransition key={page}>{renderPage()}</PageTransition></AnimatePresence></div><CommandInput backendUrl={preferences.backendUrl} connected={backendReachable} externalMessage={lastResponse?.message ?? lastError} suggestedPrompt={suggestedPrompt} onSuggestedPromptUsed={() => setSuggestedPrompt("")} onResult={handleCoreResult} onOpenSetup={() => setPage("Settings")} /></main></motion.div><PendingActionModal action={pendingAction} busy={confirming} onReject={() => void rejectPending()} onApprove={(kind) => void confirmPending(kind)} />{!preferences.completed && <OnboardingWizard initial={preferences} onComplete={savePreferences} />}</>;
 }

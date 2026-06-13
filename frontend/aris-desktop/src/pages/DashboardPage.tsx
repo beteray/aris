@@ -1,17 +1,35 @@
+import { ArrowUpRight, CheckCircle2, Compass, LockKeyhole, Sparkles, Wrench } from "lucide-react";
+import { AssistantConversation, type AssistantExchange } from "../components/AssistantConversation";
 import { BackendDownGuidance } from "../components/BackendDownGuidance";
-import { CoreResultPanel } from "../components/CoreResultPanel";
 import { JobFeed } from "../components/JobFeed";
-import { GlassCard } from "../components/ui/GlassCard";
 import { StatusPill } from "../components/ui/StatusPill";
-import type { CoreResponse, JobRecord, PendingAction } from "../lib/arisApi";
+import type { JobRecord, PendingAction } from "../lib/arisApi";
 import type { DesktopStatusModel } from "../lib/statusModel";
 
-export function DashboardPage({ status, displayName, response, pendingAction, lastError, jobs, selectedJobId, onSelectJob, onCancelJob, onRetry, onOpenSetup }: { status: DesktopStatusModel; displayName: string; response: CoreResponse | null; pendingAction: PendingAction | null; lastError: string; jobs: JobRecord[]; selectedJobId: string | null; onSelectJob: (jobId: string) => void; onCancelJob: (jobId: string) => void; onRetry: () => void; onOpenSetup: () => void }) {
+const EXAMPLES = [
+  { label: "Check what needs setup", prompt: "Jarvis, sprawdź czego brakuje", icon: Compass },
+  { label: "Show system status", prompt: "status", icon: CheckCircle2 },
+  { label: "Plan a complex task", prompt: "Zaplanuj wykonanie mojego następnego zadania", icon: Sparkles },
+] as const;
+
+export function DashboardPage({ status, displayName, exchanges, pendingAction, jobs, selectedJobId, onSelectJob, onCancelJob, onSuggestPrompt, onOpenTasks, onOpenTools, onRetry, onOpenSetup }: { status: DesktopStatusModel; displayName: string; exchanges: AssistantExchange[]; pendingAction: PendingAction | null; jobs: JobRecord[]; selectedJobId: string | null; onSelectJob: (jobId: string) => void; onCancelJob: (jobId: string) => void; onSuggestPrompt: (prompt: string) => void; onOpenTasks: () => void; onOpenTools: () => void; onRetry: () => void; onOpenSetup: () => void }) {
   const connected = status.connection === "CONNECTED" || status.connection === "PARTIAL";
-  return <div className="page dashboard-page"><div className="welcome"><span className="eyebrow">A.R.I.S. / TO EVERYTHING</span><h2>Witaj, {displayName || "Operator"}.</h2><p>{connected ? "Lokalny backend jest polaczony. Polecenia przechodza przez A.R.I.S. Core." : "Interfejs desktopowy dziala, ale realne polecenia sa wylaczone do czasu polaczenia backendu."}</p></div>
+  const activeJob = jobs.find((job) => ["QUEUED", "RUNNING", "NEEDS_CONFIRMATION"].includes(job.status));
+  return <div className="page assistant-page">
+    {exchanges.length === 0 && <section className="assistant-intro">
+      <div className="assistant-orb"><Sparkles size={22} /></div>
+      <span className="eyebrow">A.R.I.S. / LOCAL INTELLIGENCE</span>
+      <h2>How can I help, {displayName || "Operator"}?</h2>
+      <p>Describe the outcome you want. A.R.I.S. will route it through Core, use verified capabilities, and pause before actions that need confirmation.</p>
+      <div className="trust-line"><LockKeyhole size={13} /><span>Local-first</span><i /> <span>Broker-safe actions</span><i /><span>Honest capability states</span></div>
+      <div className="assistant-examples" aria-label="Prompt suggestions">{EXAMPLES.map(({ label, prompt, icon: Icon }) => <button key={prompt} onClick={() => onSuggestPrompt(prompt)}><Icon size={15} /><span><strong>{label}</strong><small>{prompt}</small></span><ArrowUpRight size={14} /></button>)}</div>
+      <div className="assistant-links"><button onClick={onOpenTools}><Wrench size={14} />What can A.R.I.S. do?</button><button onClick={onOpenTasks}>View task history</button></div>
+    </section>}
     {!connected && <BackendDownGuidance onRetry={onRetry} onOpenSetup={onOpenSetup} />}
-    <div className="bridge-summary"><GlassCard><span className="eyebrow">BACKEND</span><strong>{status.connection}</strong></GlassCard><GlassCard><span className="eyebrow">CORE CAPABILITIES</span><strong>{status.capabilityCount}</strong></GlassCard><GlassCard><span className="eyebrow">LAST RESPONSE</span><strong>{response?.status ?? "NONE"}</strong></GlassCard><GlassCard><span className="eyebrow">MODE</span><strong>{status.mockMode ? "MOCK PREVIEW" : "REAL CORE"}</strong></GlassCard></div>
-    <CoreResultPanel response={response} pendingAction={pendingAction} error={lastError} />
-    <div className="overview-grid"><GlassCard index={1} className="readiness-card"><div className="card-heading"><span className="eyebrow">WHAT WORKS NOW</span><StatusPill label={`${status.whatWorks.length} verified`} status="OK" /></div><strong>{status.whatWorks.join(" / ") || "Frontend only"}</strong><p>Kazdy realny stan pochodzi z lokalnego bridge lub biezacej sesji aplikacji.</p></GlassCard><GlassCard index={2} className="readiness-card"><div className="card-heading"><span className="eyebrow">NEEDS SETUP OR VERIFICATION</span><StatusPill label={`${status.needsSetup.length} items`} status={status.needsSetup.length ? "PARTIAL" : "OK"} /></div><strong>{status.needsSetup.join(" / ") || "Nothing required"}</strong><p>Brak konfiguracji lub dowodu nie jest prezentowany jako sukces.</p></GlassCard></div>
-    <JobFeed jobs={jobs} selectedJobId={selectedJobId} connected={connected} compact onSelect={onSelectJob} onCancel={onCancelJob} /></div>;
+    <AssistantConversation exchanges={exchanges} pendingAction={pendingAction} />
+    {(jobs.length > 0 || !connected) && <section className="assistant-task-flow">
+      <div className="section-label"><div><span className="eyebrow">{activeJob ? "CURRENT TASK FLOW" : "RECENT TASK FLOW"}</span><h3>{activeJob ? "A.R.I.S. is tracking a real Core request" : "Real task history from this backend session"}</h3></div>{activeJob && <StatusPill label={activeJob.status} status={activeJob.status as never} working={activeJob.status === "RUNNING"} />}</div>
+      <JobFeed jobs={jobs} selectedJobId={selectedJobId} connected={connected} compact onSelect={onSelectJob} onCancel={onCancelJob} />
+    </section>}
+  </div>;
 }
