@@ -1,6 +1,8 @@
 # A.R.I.S. Premium Tauri Frontend Shell
 
-This folder contains an original premium desktop command-center shell built with Tauri, React, TypeScript, Tailwind CSS, Framer Motion, and Lucide icons.
+This folder contains the premium A.R.I.S. assistant/chat shell built with Tauri, React, TypeScript, Tailwind CSS, Framer Motion, and Lucide icons.
+
+The UI is designed around natural task requests, real Core responses, honest capability state, and broker-safe progress. It is not intended to present a fixed command catalog.
 
 ## Current Truth
 

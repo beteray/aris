@@ -1,18 +1,18 @@
-# Jarvis Smart Home Setup
+# A.R.I.S. Smart Home Setup
 
-Jarvis Smart Home is an optional, local-first connector. Core Jarvis does not require it. Home Assistant is the preferred bridge because it already provides one API for lights, switches, sensors, scenes, climate devices, covers, locks, alarms, and many vendor integrations.
+A.R.I.S. Smart Home is an optional, local-first connector. Core A.R.I.S. does not require it. Home Assistant is the preferred bridge because it already provides one API for lights, switches, sensors, scenes, climate devices, covers, locks, alarms, and many vendor integrations.
 
 Smart Home remains `DISABLED` or `NOT_CONFIGURED` until it is explicitly enabled, a URL is configured, a token is available securely, the REST API responds, `/api/states` works, and at least one entity exists in the local registry.
 
 ## Safety Model
 
-- Every action runs through the Jarvis Action Broker.
+- Every action runs through A.R.I.S. ActionBroker.
 - Lights and safe scene activation are low-risk.
 - Switches, covers, fans, automation triggers, and climate changes require confirmation.
 - Locks, alarms, cameras, security devices, and high-power plugs are high-risk.
 - Lock, alarm, camera, and high-power control are disabled by default.
 - Privacy Mode blocks camera access, protects presence-sensitive reads, and redacts detailed entity/room metadata from Smart Home action logs.
-- Jarvis never stores or prints the Home Assistant token in JSON or action logs.
+- A.R.I.S. never stores or prints the Home Assistant token in JSON or action logs.
 
 ## Configure Home Assistant
 
@@ -25,7 +25,7 @@ Smart Home remains `DISABLED` or `NOT_CONFIGURED` until it is explicitly enabled
 
 3. Select `Configure URL`, for example `http://homeassistant.local:8123`.
 4. Select `Configure token securely`.
-5. On Windows, Jarvis encrypts the token with DPAPI in `data/vault/home_assistant_token.dpapi`.
+5. On Windows, A.R.I.S. encrypts the token with DPAPI in `data/vault/home_assistant_token.dpapi`.
 6. Alternatively, set the token only for the process:
 
 ```powershell
@@ -59,14 +59,16 @@ Mark a risky plug with `"high_power": true`. It remains blocked until `high_powe
 
 ## Smart Scenes
 
-Jarvis Smart Scene mappings live in `data/smart_home_scenes.json`. A Smart Scene returns a visible multi-tool plan. It does not execute hidden steps. Every later step still has to pass through Action Broker and its own safety rules.
+A.R.I.S. Smart Scene mappings live in `data/smart_home_scenes.json`. A Smart Scene returns a visible multi-tool plan. It does not execute hidden steps. Every later step still has to pass through ActionBroker and its own safety rules.
 
-Home Assistant scene entities can be activated through `smart_home.activate_scene`. The REST call can be verified as accepted, but Home Assistant scenes do not expose a stable final state, so Jarvis reports this honestly as partial verification.
+Home Assistant scene entities can be activated through `smart_home.activate_scene`. The REST call can be verified as accepted, but Home Assistant scenes do not expose a stable final state, so A.R.I.S. reports this honestly as partial verification.
 
-## Example Commands
+## Example Natural Requests
+
+These requests demonstrate current Smart Home routing coverage; they are not a required phrase list.
 
 ```text
-Jarvis, zgas swiatlo w pokoju
+A.R.I.S., zgas swiatlo w pokoju
 Wlacz lampke przy biurku
 Przyciemnij swiatlo do 30%
 Jaka jest temperatura w pokoju?

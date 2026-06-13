@@ -1,6 +1,6 @@
-# Jarvis Safety Model
+# A.R.I.S. Safety Model
 
-Jarvis routes actions through the Action Broker. The broker checks tool existence, current mode, risk level, confirmation, emergency stop state, and logs every result.
+A.R.I.S. routes executable actions through ActionBroker. The broker checks tool existence, current mode, risk level, confirmation, emergency stop state, and logs every result.
 
 ## Modes
 
@@ -20,7 +20,7 @@ Jarvis routes actions through the Action Broker. The broker checks tool existenc
 
 ## Hard Blocks
 
-Jarvis must not disable security tools, steal secrets, silently screenshot, silently read private messages, fake tool results, or run unknown executables. File manager actions are limited to allowed folders by default.
+A.R.I.S. must not disable security tools, steal secrets, silently screenshot, silently read private messages, fake tool results, or run unknown executables. File manager actions are limited to allowed folders by default.
 ## Phase 0 API And Network Boundaries
 
 - The backend is localhost-first. Non-localhost startup through `jarvis.backend.run_server` requires `ARIS_API_TOKEN`.

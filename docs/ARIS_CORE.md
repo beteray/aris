@@ -33,15 +33,19 @@ API entrypoints:
 
 Core statuses are `OK`, `FAILED`, `PARTIAL`, `NOT_CONFIGURED`, `NEEDS_CONFIRMATION`, `UNSUPPORTED`, and `CANCELLED`. `OK` means the requested operation completed, while a capability may still be listed as `PARTIAL` when its broader feature area is incomplete.
 
-## Daily UX Commands
+## Example Natural Requests And Diagnostics
+
+Users may ask A.R.I.S. for outcomes in natural language. The following requests are examples of routes and diagnostics available today, not a fixed command list:
 
 - `pokaż status` returns a compact, grouped runtime status.
 - `sprawdź co nie działa` separates failures, partial features, missing configuration, safe repairs, and user decisions.
-- `co możesz zrobić?` shows practical commands grouped by honest capability status.
+- `co możesz zrobić?` inspects practical capabilities grouped by honest status; it is a diagnostic, not the main interaction model.
 - `co działa?`, `co jest częściowe?`, and `co jest nieskonfigurowane?` filter the capability registry.
 - `napraw co możesz` only refreshes local registries/cache, validates aliases, reloads plugin manifests, and ensures runtime folders. It does not install packages, alter configuration, or delete user files.
 - `jak zacząć?` and `jak cię skonfigurować?` provide onboarding and the next setup step.
-- `pokaż zadania` and `co teraz robisz?` expose the real action queue. A full background job system remains `NOT_CONFIGURED`.
+- `pokaż zadania` and `co teraz robisz?` expose real queue/job evidence. Durable background scheduling and restart recovery are not implemented.
+
+The intended flow is request understanding, visible planning, capability matching, broker gating, execution, observation, and honest gap reporting. Current natural-language coverage remains partial and does not yet provide a general advanced LLM planner.
 
 The execute-capability API cannot approve a risky action by sending `confirmed=true` inline. Confirmation must use the dedicated pending-action flow.
 

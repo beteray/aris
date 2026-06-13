@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "jarvis-core-layer"
 version = "0.4.0"
-description = "Jarvis Core Layer for Windows - local-first assistant core."
+description = "A.R.I.S. - local-first universal task-solving assistant foundation for Windows."
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.111",

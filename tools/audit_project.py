@@ -94,7 +94,7 @@ def _check_imports(results: list[AuditCheck]) -> None:
         results,
         "audit_imports",
         not failures,
-        "All Jarvis modules import successfully." if not failures else "Some Jarvis modules have broken imports.",
+        "All A.R.I.S. compatibility modules import successfully." if not failures else "Some A.R.I.S. compatibility modules have broken imports.",
         failures=failures,
         imported_count=len(modules) - len(failures),
     )
@@ -334,7 +334,7 @@ def run_project_audit(root: Path) -> list[AuditCheck]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Audit Jarvis project structure, health honesty, safety, and runtime behavior.")
+    parser = argparse.ArgumentParser(description="Audit A.R.I.S. project structure, health honesty, safety, and runtime behavior.")
     parser.add_argument("--root", default=".", help="Project root.")
     parser.add_argument("--json", action="store_true", help="Print JSON output.")
     args = parser.parse_args()
@@ -349,7 +349,7 @@ def main() -> int:
     if args.json:
         print(json.dumps(payload, indent=2, ensure_ascii=False))
     else:
-        print(f"Jarvis project audit: {payload['overall_status']} ({payload['passed']}/{payload['total']})")
+        print(f"A.R.I.S. project audit: {payload['overall_status']} ({payload['passed']}/{payload['total']})")
         for item in results:
             print(f"[{'PASS' if item.passed else 'FAIL'}] {item.name}: {item.message}")
             candidates = item.details.get("dead_or_unused_candidates")

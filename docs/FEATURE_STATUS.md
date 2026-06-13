@@ -1,6 +1,6 @@
-# Jarvis Feature Status
+# A.R.I.S. Feature Status
 
-Jarvis uses explicit feature statuses so unsupported modules are not presented as working.
+A.R.I.S. uses explicit feature statuses so unsupported modules are not presented as working. The architecture is designed to grow toward universal task-solving, but this document reports only current evidence.
 
 | Status | Meaning |
 | --- | --- |
@@ -16,6 +16,16 @@ Jarvis uses explicit feature statuses so unsupported modules are not presented a
 | MOCK_PREVIEW | Explicitly labeled visual preview; not a working feature. |
 
 Current overall status: PARTIAL / NOT READY.
+
+## Universal Task-Solving Foundations
+
+- A.R.I.S. Core accepts natural user requests and remains the central routing entrypoint.
+- `CapabilityRegistry` is the source of truth for available, partial, unsupported, and not-configured capabilities.
+- `ActionBroker` applies permission, risk, confirmation, execution, and evidence rules.
+- CORE-4B Tool Builder is plan-only. It can describe a missing capability and proposed files/tests, but it does not auto-generate or execute code.
+- CORE-4C provides an honest task execution foundation.
+- CORE-5A provides an in-memory ordered state machine. It pauses at confirmation or capability gaps and counts only broker-backed completed steps.
+- Advanced LLM planning, durable orchestration, mature memory/routines, and broad PC automation remain future work.
 
 ## Desktop UI-2B-A
 

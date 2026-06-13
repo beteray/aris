@@ -1,43 +1,60 @@
-# Jarvis Core Layer for Windows
+# A.R.I.S. - Adaptive Reasoning & Integrated System
 
-Jarvis Core Layer is a Windows-first, local-first assistant core. The current build includes verified Phase 1-7 foundations, a brokered Improvement Pack, and an optional Home Assistant-based Smart Home connector.
+A.R.I.S. is a local-first universal task-solving assistant for Windows. Its architecture is designed to grow toward handling a broad range of realistic, safe, legal, and permission-based user goals without requiring the user to memorize a fixed command language.
 
-Primary user-facing identity: **A.R.I.S. — Adaptive Reasoning & Integrated System**. `Jarvis` remains the internal compatibility name for the existing package and paths.
+The user-facing identity is **A.R.I.S.**. `Jarvis` remains only as an internal compatibility name in existing Python packages, paths, environment variables, and legacy technical entrypoints.
 
-## A.R.I.S. Core Architecture
+> GitHub About suggestion: **A.R.I.S. - local-first universal task-solving AI assistant for Windows, with honest capability registry, brokered actions, multi-step orchestration, and premium desktop UI.**
+
+## How A.R.I.S. Is Supposed To Work
 
 ```text
-User input -> A.R.I.S. Core -> Fast Router / visible Planner
--> Capability Registry -> Action Broker / existing tool -> Structured Result
+Natural user request
+-> understand intent and desired outcome
+-> create or refine a visible plan
+-> check CapabilityRegistry for every required step
+-> pass executable actions through ActionBroker and confirmation gates
+-> execute, observe real results, and update task state
+-> adapt or report honestly
+-> if a capability is missing, return a capability gap and optional ToolBuildPlan
 ```
 
-Call the central entrypoint with `runtime.handle_user_input(text, source="text")`. Ask `co możesz zrobić?` to list capabilities grouped by honest status. See `docs/ARIS_CORE.md`.
+`CapabilityRegistry` is the source of truth for what A.R.I.S. can actually route. `ActionBroker` is the authority for permission modes, risk, confirmation, execution, and result evidence. CORE-5A records ordered multi-step state and counts progress only from broker-backed completed steps.
 
-Daily UX commands include `pokaż status`, `sprawdź co nie działa`, `napraw co możesz`, `jak zacząć?`, `pokaż zadania`, and honest capability filters such as `co jest nieskonfigurowane?`. Run `.\.venv\Scripts\python.exe tools\check_daily_ux.py` for the focused acceptance check.
+The central Python entrypoint remains `runtime.handle_user_input(text, source="text")`. Requests may be written naturally. Capability and status questions are useful diagnostics, not the primary interaction model and not a command whitelist. See `docs/ARIS_CORE.md`.
 
-This is not a full Jarvis system yet. Later features are shown as `NOT_CONFIGURED` or `COMING_SOON` instead of being exposed as working.
+## What A.R.I.S. Is Not
 
-Current overall status after the latest audit: `PARTIAL / NOT READY`.
+- It is not a Siri-style fixed-command assistant.
+- It is not only a chatbot.
+- It is not a fake demo that marks planned or configured-only behavior as working.
+- It does not execute unsafe system actions directly or bypass confirmation.
+- It does not pretend unsupported or missing integrations succeeded.
+- It cannot already do everything; the architecture is designed to expand honestly toward broader task-solving.
 
-## Real World Activation Status
+## Current Honest Status
 
-This Windows PC currently has a reachable Ollama server at `http://127.0.0.1:11434`.
+Current overall status: `PARTIAL / NOT READY`.
 
-- Default chat model: `llama3.1:8b` - installed and detected.
-- Fast command model: `gemma3:4b` - installed and detected.
-- Embedding model: `qwen3-embedding:0.6b` - installed and detected.
-- Vision model: `qwen3-vl:8b-instruct` - installed and detected.
-- Coding model: `qwen2.5-coder:7b` - `MISSING_MODEL`.
-- Main fallback model: `mistral:7b` - `MISSING_MODEL`.
+Real foundations available now:
 
-Jarvis does not download missing models automatically. To complete the recommended model setup:
+- A.R.I.S. Core, CapabilityRegistry, ActionBroker, permission modes, and confirmation flow.
+- Brokered execution for registered capabilities with structured results.
+- In-memory job/task state, real event history, and honest cancellation tracking.
+- CORE-5A ordered multi-step orchestration state machine with no-fake-progress invariants.
+- CORE-4B Tool Builder foundation that produces plans only; it does not auto-generate or execute code.
+- Local-first Windows backend, runtime checks, and a premium assistant/chat UI branch.
+- Explicit gap states including `NOT_CONFIGURED`, `UNSUPPORTED`, `PARTIAL`, and `NEEDS_CONFIRMATION`.
 
-```bat
-ollama pull qwen2.5-coder:7b
-ollama pull mistral:7b
-```
+Important future work:
 
-Local fast-path commands `witam`, `siema`, `status`, `stop`, `anuluj`, and `dzięki` bypass the heavy LLM and log their measured latency.
+- Advanced LLM planning and robust adaptation across unfamiliar goals.
+- Durable task history, richer memory, and learned routines.
+- Sandboxed Tool Builder generation, review, testing, and registration workflow.
+- Mature voice and Android experiences.
+- Broader verified PC and application automation.
+
+Runtime integrations and models are detected locally. Missing models or providers remain `NOT_CONFIGURED` or `MISSING_MODEL`; A.R.I.S. never downloads models automatically. Local fast paths such as greetings, status, stop, cancel, and thanks bypass the heavy LLM and log measured latency.
 
 ## What Is Local
 
@@ -258,13 +275,15 @@ The Improvement Pack is deliberately brokered:
 - Goals are stored locally in `data/goals.json`.
 - Setup/Self-Repair only detect and prepare commands/instructions. They never run `winget`, `pip`, model downloads, or installers silently.
 
-Natural setup commands include:
+Example natural setup requests A.R.I.S. can route today include:
 
-- `Jarvis, napraw siebie`
-- `Jarvis, skonfiguruj glos`
-- `Jarvis, ogarnij modele`
-- `Jarvis, ogarnij telefon`
-- `Jarvis, sprawdz czego brakuje`
+- `A.R.I.S., napraw siebie`
+- `A.R.I.S., skonfiguruj glos`
+- `A.R.I.S., ogarnij modele`
+- `A.R.I.S., ogarnij telefon`
+- `A.R.I.S., sprawdz czego brakuje`
+
+These are examples of current routing coverage, not a fixed command list.
 
 ## Smart Home
 
@@ -424,12 +443,12 @@ The Action Broker validates tool existence, permission mode, risk, confirmation,
 
 Emergency stop is available from the GUI, tray menu when the system tray is available, backend API, and the basic voice command router text path. It returns mode to `SAFE`, blocks non-read-only actions while active, and logs the event.
 
-## Working Features
+## Current Verified Building Blocks
 
 - PySide6 main window.
 - Tray agent with fallback if the system tray is unavailable.
 - Command palette.
-- Natural Commands tab with parse, execute, simulation, and undo controls.
+- Natural-request/NCU tab with parse, execute, simulation, and undo controls for currently supported routes.
 - Android panel with bridge status, text send, LocalSend launch, and scrcpy launch controls.
 - Apps panel with app connector status, launch, and custom connector creation.
 - FastAPI backend.
@@ -472,7 +491,9 @@ Emergency stop is available from the GUI, tray menu when the system tray is avai
 - Health report includes recent error records.
 - Tests for permissions, Action Broker, registries, plugins, health, NCU, context, queue, simulation, and undo.
 
-## Natural Command Examples
+## Example Natural Requests A.R.I.S. Can Route Today
+
+These examples illustrate currently recognized routes. They are not the only allowed wording and do not define a command whitelist. A.R.I.S. is intended to understand the requested outcome, plan when needed, and report capability gaps honestly.
 
 ```text
 Odpal notepad
@@ -490,7 +511,7 @@ Jak mówię dc, chodzi mi o Discord
 Jak mówię odpal setup, chodzi mi o Discord, Spotify i OBS
 Odpal setup
 Cofnij
-Jarvis stop
+A.R.I.S. stop
 Sprawdź co nie działa
 Co dzisiaj nowego?
 Sprawdź newsy o GTA 6
@@ -526,7 +547,7 @@ call scripts\setup_searxng_env.cmd --apply-session
 
 The setup helper changes only the current CMD session. It does not install Docker, start a service, persist configuration, or change the firewall. The live checker reports `SKIPPED_LIVE` when no endpoint is configured. A configured endpoint must answer a real JSON search and produce real public source URLs and citations to pass live verification. See `docs/SEARXNG_SETUP.md`.
 
-Without SearXNG, Jarvis can only open a browser search fallback. It does not claim to have read those results and must not invent current news.
+Without SearXNG, A.R.I.S. can only open a browser search fallback. It does not claim to have read those results and must not invent current news.
 
 ## A.R.I.S. Web Research Agent
 
@@ -549,11 +570,11 @@ Daily manual test:
 ```text
 witam
 status
-zapisz notatkę: test Jarvisa
+zapisz notatkę: test A.R.I.S.
 pokaż notatki
 otwórz Discorda
 otwórz Spotify
-Jarvis stop
+A.R.I.S. stop
 sprawdź co nie działa
 co dzisiaj nowego?
 ```
@@ -585,7 +606,7 @@ co dzisiaj nowego?
 
 ## Safety Notes
 
-Jarvis does not run shell/admin actions in Phase 4. It does not kill processes, modify Windows security, scrape credentials, or perform hidden automation. Android file transfer and phone-screen launch are medium-risk brokered actions. App connectors launch configured local apps only. File manager actions are limited to allowed folders by default, block system/credential locations, require confirmation for risky operations, and use Jarvis local recycle rather than silent permanent deletion.
+A.R.I.S. does not run arbitrary shell/admin actions through the public task flow. It does not kill processes, modify Windows security, scrape credentials, or perform hidden automation. Android file transfer and phone-screen launch are medium-risk brokered actions. App connectors launch configured local apps only. File manager actions are limited to allowed folders by default, block system/credential locations, require confirmation for risky operations, and use the legacy local recycle implementation rather than silent permanent deletion.
 
 ### Phase 0 Safety And Local Data
 

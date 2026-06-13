@@ -4,7 +4,7 @@ import { sendCoreInput, type BridgeResult, type CoreResponse } from "../lib/aris
 
 export function CommandInput({ backendUrl, connected, externalMessage, onOpenSetup, onResult }: { backendUrl: string; connected: boolean; externalMessage: string; onOpenSetup: () => void; onResult: (result: BridgeResult<CoreResponse>) => void }) {
   const [value, setValue] = useState("");
-  const [message, setMessage] = useState("Local AI / Private / Commands route through A.R.I.S. Core");
+  const [message, setMessage] = useState("Local AI / Private / Requests route through A.R.I.S. Core");
   const [sending, setSending] = useState(false);
   useEffect(() => { if (externalMessage) setMessage(externalMessage); }, [externalMessage]);
   async function submit() {

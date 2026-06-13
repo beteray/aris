@@ -1,6 +1,6 @@
-# Jarvis Capability Checklist
+# A.R.I.S. Capability Checklist
 
-Global audit status snapshot after safe file manager milestone.
+Historical global audit snapshot after the safe file manager milestone. This file is retained as a compatibility-era checklist and may lag behind focused current checkers.
 
 ## Status Legend
 

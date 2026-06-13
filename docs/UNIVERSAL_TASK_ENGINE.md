@@ -2,9 +2,12 @@
 
 ## Overview
 
-The Universal Task Engine (UTE) is the reasoning and orchestration layer that enables A.R.I.S. to
-attempt **any** user goal by decomposing it into a structured plan, matching plan steps to available
-capabilities, detecting gaps, and executing safely through the existing ActionBroker / JobSystem stack.
+The Universal Task Engine (UTE) is the foundation for growing A.R.I.S. toward broad task-solving.
+It accepts a user goal, decomposes supported goal patterns into a structured plan, matches plan steps
+to available capabilities, detects gaps, and hands executable work to the existing safe execution stack.
+
+It does not mean A.R.I.S. can already solve any arbitrary goal. The current planner is deterministic
+and partial; unfamiliar goals may remain unsupported, require clarification, or return capability gaps.
 
 It does **not** fake capabilities. Every step reports its real status:
 `READY`, `PARTIAL`, `MISSING`, `BLOCKED`, or `SKIPPED`.
@@ -114,7 +117,7 @@ Specification for a tool that A.R.I.S. could build or a plugin that could be ins
 | `outputs` | list[str] | Expected outputs |
 | `build_type` | `BuildType` | PYTHON_TOOL / PLUGIN / EXTERNAL_APP / MANUAL |
 | `estimated_effort` | str | e.g. "low", "medium", "high" |
-| `auto_buildable` | bool | Whether A.R.I.S. can build this without user help |
+| `auto_buildable` | bool | Whether a future reviewed Tool Builder workflow may be able to scaffold this; current CORE-4B remains plan-only |
 
 ---
 
@@ -122,8 +125,8 @@ Specification for a tool that A.R.I.S. could build or a plugin that could be ins
 
 1. Receives `UniversalTask` (goal + domain).
 2. Looks up `DOMAIN_CAPABILITIES` from `AgentBrain` for the detected domain.
-3. Decomposes goal into ordered `TaskStep` list using a rule-based decomposition map.
-4. For goals that don't match any rule → generates a single "research + plan" step using `brain.plan`.
+3. Decomposes recognized goal patterns into an ordered `TaskStep` list using a rule-based decomposition map.
+4. For goals that do not match a rule, returns a limited planning route or an honest gap; this is not a general advanced planner.
 5. Returns a complete `TaskPlan` — never raises, always returns a usable plan.
 
 ---
@@ -144,7 +147,7 @@ Specification for a tool that A.R.I.S. could build or a plugin that could be ins
 
 - **All READY**: task is submitted to `JobSystem` as a new job.
 - **Any MISSING**: task is returned to frontend as `BLOCKED` with `MissingCapabilityRequest` list.
-- **Any PARTIAL**: task is submitted with `PARTIAL` warning; partial steps are skipped at runtime.
+- **Any PARTIAL / NOT_CONFIGURED**: current ordered execution pauses honestly at the capability gap; it does not silently skip the step or claim completion.
 - **Requires confirmation**: task is sent through `ActionBroker` with `pending_action_id`; never `confirmed=True` inline.
 
 ---

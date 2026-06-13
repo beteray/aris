@@ -7,6 +7,9 @@ deliberately deterministic and local-first. It does not plan with an LLM, execut
 Builder output, bypass the Capability Registry, bypass ActionBroker, or approve risky
 actions.
 
+This is an execution-state foundation for the broader A.R.I.S. task-solving direction,
+not proof that arbitrary multi-step goals can already be planned or completed.
+
 The state machine records evidence. A step is never shown as executing or completed
 unless a real `ActionResult` returned by ActionBroker (or by the existing dedicated
 confirmation flow) has been attached to that step.
@@ -117,7 +120,7 @@ A future durable store must persist each validated transition and broker result
 atomically before exposing it. On restart, an uncertain in-flight step must become an
 honest paused or unknown state; it must never be inferred as completed.
 
-## Future UI Rendering
+## UI Rendering Contract
 
 The UI should render the task and step states verbatim from the task record:
 
@@ -136,4 +139,6 @@ The UI should render the task and step states verbatim from the task record:
 - Sandbox execution
 - Automatic confirmation or confirmation UI
 - Arbitrary process termination
-- Memory, learned routines, Android, voice, or frontend redesign
+- Advanced adaptive planning, durable memory, and learned routines
+- Automatic recovery of uncertain in-flight work after restart
+- Mature Android and voice task experiences

@@ -1,6 +1,8 @@
 # A.R.I.S. Tool Builder / Plugin Creator Foundation
 
-The Tool Builder (introduced in **CORE-4B**) is responsible for safely extending A.R.I.S.'s capabilities. When the Universal Task Engine encounters a goal that lacks a required capability, it generates a `MissingCapabilityRequest`. Instead of failing outright, A.R.I.S. uses the Tool Builder to propose a safe, testable way to create that capability.
+The Tool Builder foundation (introduced in **CORE-4B**) safely describes how A.R.I.S. could be extended when a task needs a missing capability. It converts a `MissingCapabilityRequest` into a deterministic, reviewable `ToolBuildPlan`.
+
+**Current honest scope:** Tool Builder is plan-only. It does not currently generate, test, register, or execute tool code. The lifecycle below is the intended safety contract for future implementation, not a claim that every stage works today.
 
 ## Relation to Universal Task Engine
 
@@ -10,7 +12,7 @@ The Tool Builder (introduced in **CORE-4B**) is responsible for safely extending
 4. **ToolBuilder**: Takes the `MissingCapabilityRequest` and deterministic rules to propose a `ToolBuildPlan`.
 5. **UniversalTask**: The overall task is marked `BLOCKED`, but it now includes actionable build plans.
 
-## Safe Generation Lifecycle
+## Intended Safe Generation Lifecycle
 
 The Tool Builder operates under strict safety invariants:
 
@@ -18,10 +20,10 @@ The Tool Builder operates under strict safety invariants:
 2. **PLANNING**: The deterministic planner determines necessary files, dependencies, and permissions.
 3. **NEEDS_CONFIRMATION**: **CRITICAL STEP.** A user must explicitly review the `ToolBuildPlan` (files, risks, permissions) and confirm.
 4. **READY_TO_GENERATE**: The plan is approved for dry-run or actual generation.
-5. **GENERATED**: Scaffold files and boilerplate are created safely on disk.
-6. **TESTING_REQUIRED**: **CRITICAL STEP.** Generated code is *never* executed automatically. Tests must pass.
-7. **READY_TO_REGISTER**: Tests pass; user approves integration.
-8. **REGISTERED**: The `CapabilityRegistry` loads the new tool.
+5. **GENERATED**: Future stage; scaffold files and boilerplate would be created only through an approved implementation.
+6. **TESTING_REQUIRED**: Future stage; generated code must never be executed automatically and tests must pass.
+7. **READY_TO_REGISTER**: Future stage; tests pass and the user approves integration.
+8. **REGISTERED**: Future stage; `CapabilityRegistry` loads the reviewed tool.
 
 ## Forbidden Behaviors
 
@@ -61,4 +63,4 @@ Every `ToolBuildPlan` must outline a deterministic rollback procedure, usually i
 
 ## Dry-Run First
 
-By default, any generation API endpoints (e.g. `POST /tool-builder/plans/{id}/generate-dry-run`) operate in dry-run mode, returning the prospective file contents without modifying the disk, unless explicit file-write confirmation is provided.
+Future generation endpoints must default to dry-run and return prospective file contents without modifying disk. No working generation endpoint is claimed in CORE-4B.

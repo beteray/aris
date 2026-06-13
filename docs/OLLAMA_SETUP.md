@@ -11,7 +11,7 @@ ollama pull qwen3-vl:8b-instruct
 ollama serve
 ```
 
-Jarvis defaults:
+A.R.I.S. role defaults:
 
 - MAIN_CHAT: `qwen3:8b`
 - FAST_COMMAND: `gemma3:4b`
@@ -26,4 +26,3 @@ Smoke checks:
 .\.venv\Scripts\python.exe tools\check_model_roles.py
 .\.venv\Scripts\python.exe tools\check_vision_model.py
 ```
-
