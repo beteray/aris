@@ -25,6 +25,8 @@ from __future__ import annotations
 import logging
 from typing import Any, TYPE_CHECKING
 
+from jarvis.backend.permissions import RiskLevel
+from jarvis.core.result import CoreStatus
 from jarvis.core.capability_matcher import CapabilityMatcher
 from jarvis.core.task_planner import TaskPlanner
 from jarvis.core.universal_task import (
@@ -35,6 +37,7 @@ from jarvis.core.universal_task import (
 )
 
 if TYPE_CHECKING:
+    from jarvis.backend.action_broker import ActionBroker
     from jarvis.core.capability_registry import CapabilityRegistry
     from jarvis.core.job_store import JobStore
 
@@ -52,9 +55,11 @@ class TaskEngine:
         self,
         registry: CapabilityRegistry,
         job_store: JobStore,
+        broker: ActionBroker | None = None,
     ) -> None:
         self._registry = registry
         self._job_store = job_store
+        self._broker = broker
         self._planner = TaskPlanner()
         self._matcher = CapabilityMatcher(registry)
 
@@ -111,11 +116,90 @@ class TaskEngine:
         job_title = f"[UTE] {goal[:80]}"
         job = self._job_store.create(title=job_title, command=goal, source="task_engine")
         task.job_id = job.id
-        task.status = TaskStatus.EXECUTING
+
+        first_step = plan.steps[0] if plan.steps else None
+        if not first_step:
+            self._job_store.start(job.id)
+            self._job_store.complete_from_core(job.id, {"status": "OK", "message": "Plan is empty, nothing to execute."})
+            task.status = TaskStatus.DONE
+        else:
+            capability_id = first_step.capability_id
+            if capability_id is None:
+                self._job_store.start(job.id)
+                self._job_store.complete_from_core(job.id, {"status": "OK", "message": f"Reasoning step: {first_step.description}"})
+                task.status = TaskStatus.DONE
+            else:
+                capability = self._registry.get(capability_id)
+                if capability is None:
+                    self._job_store.complete_from_core(job.id, {"status": "UNSUPPORTED", "message": f"Capability not found: {capability_id}"})
+                    task.status = TaskStatus.UNSUPPORTED
+                else:
+                    cap_status = capability.status
+                    if cap_status == CoreStatus.NOT_CONFIGURED:
+                        self._job_store.complete_from_core(job.id, {"status": "NOT_CONFIGURED", "message": f"Capability requires configuration: {capability_id}"})
+                        task.status = TaskStatus.NOT_CONFIGURED
+                    elif cap_status == CoreStatus.UNSUPPORTED:
+                        self._job_store.complete_from_core(job.id, {"status": "UNSUPPORTED", "message": f"Capability is unsupported: {capability_id}"})
+                        task.status = TaskStatus.UNSUPPORTED
+                    elif cap_status == CoreStatus.NEEDS_CONFIRMATION:
+                        self._job_store.complete_from_core(job.id, {"status": "NEEDS_CONFIRMATION", "message": f"Capability requires confirmation: {capability_id}"})
+                        task.status = TaskStatus.NEEDS_CONFIRMATION
+                    elif cap_status == CoreStatus.FAILED:
+                        self._job_store.complete_from_core(job.id, {"status": "FAILED", "message": f"Capability is in FAILED state: {capability_id}"})
+                        task.status = TaskStatus.FAILED
+                    elif cap_status == CoreStatus.CANCELLED:
+                        self._job_store.complete_from_core(job.id, {"status": "CANCELLED", "message": f"Capability cancelled: {capability_id}"})
+                        task.status = TaskStatus.CANCELLED
+                    elif cap_status == CoreStatus.OK:
+                        if capability.tool_name is None:
+                            self._job_store.complete_from_core(job.id, {"status": "UNSUPPORTED", "message": f"Capability has no executable handler: {capability_id}"})
+                            task.status = TaskStatus.UNSUPPORTED
+                        else:
+                            is_safe_read_only = (capability.risk == RiskLevel.READ_ONLY) and (not capability.requires_confirmation)
+                            if not is_safe_read_only:
+                                self._job_store.complete_from_core(job.id, {"status": "NEEDS_CONFIRMATION", "message": f"Capability requires confirmation (not safe/read-only): {capability_id}"})
+                                task.status = TaskStatus.NEEDS_CONFIRMATION
+                            else:
+                                if self._broker is None:
+                                    self._job_store.complete_from_core(job.id, {"status": "FAILED", "message": "ActionBroker not available for execution."})
+                                    task.status = TaskStatus.FAILED
+                                else:
+                                    self._job_store.start(job.id)
+                                    try:
+                                        action_result = self._broker.execute(
+                                            tool_name=capability.tool_name,
+                                            args=first_step.params,
+                                            original_command=f"aris core capability {capability_id}",
+                                            confirmed=False,
+                                        )
+                                        result_dict = action_result.to_dict()
+                                        self._job_store.complete_from_core(job.id, result_dict)
+
+                                        from jarvis.backend.action_types import ActionStatus
+                                        if action_result.status == ActionStatus.SUCCESS:
+                                            task.status = TaskStatus.DONE
+                                        elif action_result.status == ActionStatus.NEEDS_CONFIRMATION:
+                                            task.status = TaskStatus.NEEDS_CONFIRMATION
+                                        elif action_result.status == ActionStatus.PARTIAL:
+                                            task.status = TaskStatus.PARTIAL
+                                        elif action_result.status == ActionStatus.NOT_CONFIGURED:
+                                            task.status = TaskStatus.NOT_CONFIGURED
+                                        elif action_result.status == ActionStatus.NOT_FOUND:
+                                            task.status = TaskStatus.UNSUPPORTED
+                                        elif action_result.status == ActionStatus.STOPPED:
+                                            task.status = TaskStatus.CANCELLED
+                                        else:
+                                            task.status = TaskStatus.FAILED
+                                    except Exception as exc:
+                                        self._job_store.complete_from_core(job.id, {"status": "FAILED", "message": f"Execution failed: {exc}"})
+                                        task.status = TaskStatus.FAILED
+                    else:
+                        self._job_store.complete_from_core(job.id, {"status": "FAILED", "message": f"Unknown capability status: {cap_status}"})
+                        task.status = TaskStatus.FAILED
 
         logger.info(
-            "[TaskEngine] task %s submitted as job %s (plan_status=%s)",
-            task.task_id, job.id, overall.value,
+            "[TaskEngine] task %s submitted as job %s (plan_status=%s, final_task_status=%s)",
+            task.task_id, job.id, overall.value, task.status.value,
         )
         return task.to_dict()
 

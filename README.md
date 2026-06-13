@@ -739,3 +739,11 @@ Run the CORE-4B checker to verify the deterministic Tool Builder planner:
 ```powershell
 .\.venv\Scripts\python.exe tools\check_tool_builder.py
 ```
+
+### CORE-4C: Honest Task Loop Foundation
+
+Run the CORE-4C checker to verify honest execution and ActionBroker routing:
+
+```powershell
+.\.venv\Scripts\python.exe tools\check_no_fake_execution.py
+```

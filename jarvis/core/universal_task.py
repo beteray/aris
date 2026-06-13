@@ -35,6 +35,10 @@ class TaskStatus(str, Enum):
     EXECUTING = "EXECUTING"     # submitted to JobSystem
     DONE = "DONE"               # job completed
     FAILED = "FAILED"           # planning or execution error
+    UNSUPPORTED = "UNSUPPORTED" # capability is not registered or not implemented
+    NOT_CONFIGURED = "NOT_CONFIGURED" # capability needs configuration
+    NEEDS_CONFIRMATION = "NEEDS_CONFIRMATION" # step requires confirmation before execution
+    CANCELLED = "CANCELLED"     # task execution was cancelled
 
 
 class StepStatus(str, Enum):

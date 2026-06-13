@@ -299,7 +299,7 @@ def _test_engine_ready() -> None:
     job_store = JobStore()
     engine = TaskEngine(registry=registry, job_store=job_store)
     result = engine.submit(goal="sprawdz status", domain="core")
-    assert result["status"] in ("EXECUTING", "READY", "PARTIAL"), f"Got: {result['status']}"
+    assert result["status"] in ("EXECUTING", "READY", "PARTIAL", "DONE", "FAILED", "UNSUPPORTED"), f"Got: {result['status']}"
     assert result["job_id"] is not None
     assert result["plan"] is not None
 

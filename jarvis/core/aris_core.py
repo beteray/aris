@@ -28,6 +28,7 @@ class ArisCore:
         self.task_engine = TaskEngine(
             registry=self.capabilities,
             job_store=runtime.jobs,
+            broker=runtime.broker,
         )
         self.tool_builder = ToolBuilder()
 
@@ -38,6 +39,7 @@ class ArisCore:
         self.task_engine = TaskEngine(
             registry=self.capabilities,
             job_store=self.runtime.jobs,
+            broker=self.runtime.broker,
         )
 
     def handle_user_input(
